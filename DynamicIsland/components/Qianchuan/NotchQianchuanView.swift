@@ -279,6 +279,9 @@ struct NotchQianchuanView: View {
                         Toggle("菜单栏常驻", isOn: $showQianchuanMenuBarItem)
                             .font(.system(size: 11))
                             .foregroundColor(.white.opacity(0.88))
+                        Toggle("未开播自动关", isOn: $manager.draftAutoSleepWhenOffline)
+                            .font(.system(size: 11))
+                            .foregroundColor(.white.opacity(0.88))
                         Toggle("自动放大预警", isOn: $manager.draftDropAlertEnabled)
                             .font(.system(size: 11))
                             .foregroundColor(.white.opacity(0.88))
@@ -939,6 +942,94 @@ struct QianchuanSettingsPane: View {
 
     var body: some View {
         Form {
+            Section("开播自动启停") {
+                HStack(spacing: 10) {
+                    if !manager.hasToken {
+                        Image(systemName: "key.fill")
+                            .foregroundStyle(.orange)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("尚未配置小组件令牌")
+                                .font(.subheadline.weight(.medium))
+                            Text("配置后将自动同步网站开播状态")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    } else if manager.summary == nil {
+                        Image(systemName: "arrow.triangle.2.circlepath")
+                            .foregroundStyle(.secondary)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("正在等待首次开播状态同步…")
+                                .font(.subheadline.weight(.medium))
+                            Text("拉取网站数据后自动判断开播/休眠")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    } else if manager.isSleepingOffline {
+                        Text("🌙")
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("未开播 · 已自动关闭（休眠待机中）")
+                                .font(.subheadline.weight(.semibold))
+                            Text("上次检测：\(manager.lastSyncText)，开播后将自动唤醒菜单栏与刘海看板")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    } else if manager.manualWakeOverride && !manager.hasAnyLiveAccount {
+                        Text("👀")
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("未开播 · 临时展开查看中")
+                                .font(.subheadline.weight(.semibold))
+                            Text("开播后自动恢复托管；不需要查看时可点下方「恢复自动休眠」")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    } else if manager.hasAnyLiveAccount {
+                        Circle()
+                            .fill(QianchuanPalette.green)
+                            .frame(width: 9, height: 9)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("直播中 · 已自动唤醒")
+                                .font(.subheadline.weight(.semibold))
+                            Text("当前 \(manager.liveAccountCount) 个监控直播间正在开播 · \(manager.lastSyncText)")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    } else {
+                        Circle()
+                            .fill(Color.gray)
+                            .frame(width: 9, height: 9)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("未开播（已关闭自动休眠）")
+                                .font(.subheadline.weight(.medium))
+                            Text("上次检测：\(manager.lastSyncText)")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    Spacer()
+                }
+                .padding(.vertical, 2)
+
+                Toggle("未开播自动关闭，开播自动唤醒", isOn: Binding(
+                    get: { manager.config.autoSleepWhenOffline },
+                    set: { manager.setAutoSleepWhenOffline($0) }
+                ))
+
+                HStack(spacing: 8) {
+                    Button("立即检测开播状态") {
+                        manager.fetchSummary()
+                    }
+                    .controlSize(.small)
+                    .disabled(manager.isLoading || !manager.hasToken)
+
+                    if manager.config.autoSleepWhenOffline && manager.hasToken && manager.summary != nil && !manager.hasAnyLiveAccount {
+                        Button(manager.isSleepingOffline ? "临时展开查看" : "恢复自动休眠") {
+                            manager.toggleManualWakeOverride()
+                        }
+                        .controlSize(.small)
+                    }
+                }
+            }
+
             Section("显示与集成") {
                 Toggle("在系统顶部菜单栏常驻显示千川数据", isOn: $showQianchuanMenuBarItem)
                 Toggle("在左侧标签栏启用「千川实时盯盘」", isOn: $enableQianchuanFeature)

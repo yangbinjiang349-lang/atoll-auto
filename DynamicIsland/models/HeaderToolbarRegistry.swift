@@ -368,6 +368,14 @@ final class HeaderToolbarStore: ObservableObject {
                 self?.objectWillChange.send()
             }
             .store(in: &cancellables)
+
+        QianchuanManager.shared.$isSleepingOffline
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.objectWillChange.send()
+            }
+            .store(in: &cancellables)
     }
 
     // MARK: - 首次启动迁移
@@ -449,6 +457,16 @@ final class HeaderToolbarStore: ObservableObject {
 
     var visibleLeadingTabIDs: [NotchTabItemID] {
         leadingOrder.filter { isLeadingFeatureEnabled($0) }
+    }
+
+    /// 实际渲染在刘海顶部栏的左侧标签（未开播休眠时自动隐藏千川标签但不破坏用户自定义排序）
+    var renderedLeadingTabIDs: [NotchTabItemID] {
+        visibleLeadingTabIDs.filter { id in
+            if id == .qianchuan && QianchuanManager.shared.isSleepingOffline {
+                return false
+            }
+            return true
+        }
     }
 
     var availableToAddLeadingTabIDs: [NotchTabItemID] {
@@ -612,6 +630,16 @@ final class HeaderToolbarStore: ObservableObject {
 
     var visibleTrailingItemIDs: [HeaderTrailingItemID] {
         trailingOrder.filter { isTrailingFeatureEnabled($0) }
+    }
+
+    /// 实际渲染在刘海顶部栏的右侧快捷按钮（未开播休眠时自动隐藏千川快捷图标但不破坏用户自定义排序）
+    var renderedTrailingItemIDs: [HeaderTrailingItemID] {
+        visibleTrailingItemIDs.filter { id in
+            if id == .qianchuanQuick && QianchuanManager.shared.isSleepingOffline {
+                return false
+            }
+            return true
+        }
     }
 
     var availableToAddTrailingItemIDs: [HeaderTrailingItemID] {

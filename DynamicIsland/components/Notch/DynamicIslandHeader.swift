@@ -104,11 +104,11 @@ struct DynamicIslandHeader: View {
     }
 
     private var trailingSpacing: CGFloat {
-        toolbarStore.visibleTrailingItemIDs.count > 4 ? 4 : 8
+        toolbarStore.renderedTrailingItemIDs.count > 4 ? 4 : 8
     }
 
     private var trailingButtonSize: CGFloat {
-        toolbarStore.visibleTrailingItemIDs.count > 4 ? 26 : 30
+        toolbarStore.renderedTrailingItemIDs.count > 4 ? 26 : 30
     }
 
     var body: some View {
@@ -145,7 +145,7 @@ struct DynamicIslandHeader: View {
             // of this size.
             HStack(spacing: trailingSpacing) {
                 if vm.notchState == .open && !enableMinimalisticUI {
-                    ForEach(toolbarStore.visibleTrailingItemIDs, id: \.self) { itemID in
+                    ForEach(toolbarStore.renderedTrailingItemIDs, id: \.self) { itemID in
                         trailingControlView(for: itemID)
                     }
                 } else if vm.notchState == .open && enableMinimalisticUI && showBatteryIndicator {

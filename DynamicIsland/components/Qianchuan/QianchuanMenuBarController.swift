@@ -46,6 +46,14 @@ final class QianchuanMenuBarController: NSObject {
             }
             .store(in: &cancellables)
 
+        QianchuanManager.shared.$isSleepingOffline
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.syncVisibility()
+            }
+            .store(in: &cancellables)
+
         syncVisibility()
     }
 
@@ -58,7 +66,14 @@ final class QianchuanMenuBarController: NSObject {
     }
 
     private func syncVisibility() {
-        let shouldShow = Defaults[.showQianchuanMenuBarItem]
+        let shouldKeepPolling = Defaults[.showQianchuanMenuBarItem]
+            || Defaults[.enableQianchuanFeature]
+            || Defaults[.showQianchuanQuickIcon]
+        if shouldKeepPolling {
+            QianchuanManager.shared.startTimers()
+        }
+
+        let shouldShow = Defaults[.showQianchuanMenuBarItem] && !QianchuanManager.shared.isSleepingOffline
         if shouldShow {
             if statusItem == nil {
                 let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -72,7 +87,6 @@ final class QianchuanMenuBarController: NSObject {
                 statusItem = item
             }
             updateTitle()
-            QianchuanManager.shared.startTimers()
         } else if let item = statusItem {
             NSStatusBar.system.removeStatusItem(item)
             statusItem = nil

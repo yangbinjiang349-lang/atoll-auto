@@ -99,7 +99,7 @@ struct TabSelectionView: View {
     private var tabs: [TabModel] {
         var tabsArray: [TabModel] = []
 
-        for itemID in toolbarStore.visibleLeadingTabIDs {
+        for itemID in toolbarStore.renderedLeadingTabIDs {
             switch itemID {
             case .home:
                 tabsArray.append(TabModel(label: "Home", icon: "house.fill", view: .home))

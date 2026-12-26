@@ -171,7 +171,7 @@ class DynamicIslandViewCoordinator: ObservableObject {
     var availableStandardTabs: [NotchOpenDestination] {
         StandardNotchTabAvailability(
             home: Defaults[.enableMinimalisticUI] || Defaults[.showStandardMediaControls] || Defaults[.showCalendar] || Defaults[.showMirror],
-            qianchuan: Defaults[.enableQianchuanFeature],
+            qianchuan: Defaults[.enableQianchuanFeature] && !QianchuanManager.shared.isSleepingOffline,
             shelf: Defaults[.dynamicShelf],
             timer: Defaults[.enableTimerFeature] && Defaults[.timerDisplayMode] == .tab,
             stats: Defaults[.enableStatsFeature],
@@ -183,6 +183,9 @@ class DynamicIslandViewCoordinator: ObservableObject {
 
     func selectOpenDestination() {
         guard !Defaults[.enableMinimalisticUI] else { currentView = .home; return }
+        if currentView == .qianchuan && QianchuanManager.shared.isSleepingOffline {
+            currentView = HeaderToolbarStore.shared.renderedLeadingTabIDs.first?.notchView ?? .home
+        }
         let destination = selectedOpenDestination
         guard destination.isFixed else { return }
         guard let tab = destination.resolved(available: availableStandardTabs) else {

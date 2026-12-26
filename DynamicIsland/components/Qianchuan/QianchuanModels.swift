@@ -23,6 +23,7 @@ struct QianchuanConfig: Codable {
     var dropPctThreshold: Int = 30
     var dropRoiThreshold: Double = 0.50
     var dropMinBaseSpend: Double = 50.0
+    var autoSleepWhenOffline: Bool = true
 
     init() {}
 
@@ -39,6 +40,7 @@ struct QianchuanConfig: Codable {
         dropPctThreshold = (try? c.decode(Int.self, forKey: .dropPctThreshold)) ?? 30
         dropRoiThreshold = (try? c.decode(Double.self, forKey: .dropRoiThreshold)) ?? 0.50
         dropMinBaseSpend = (try? c.decode(Double.self, forKey: .dropMinBaseSpend)) ?? 50.0
+        autoSleepWhenOffline = (try? c.decode(Bool.self, forKey: .autoSleepWhenOffline)) ?? true
     }
 }
 

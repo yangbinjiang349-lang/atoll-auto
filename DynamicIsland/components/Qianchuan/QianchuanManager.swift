@@ -43,6 +43,8 @@ final class QianchuanManager: ObservableObject {
         }
     }
     @Published var alertPulseBright: Bool = true
+    @Published private(set) var isSleepingOffline: Bool = false
+    @Published var manualWakeOverride: Bool = false
     @Published private(set) var layoutVersion: Int = 0
 
     // 设置表单草稿
@@ -53,6 +55,7 @@ final class QianchuanManager: ObservableObject {
     @Published var draftSelectedKeys: [String] = []
     @Published var draftDropAlertEnabled: Bool = true
     @Published var draftDropAlertSound: Bool = true
+    @Published var draftAutoSleepWhenOffline: Bool = true
     @Published var draftDropPctThreshold: Int = 30
     @Published var draftDropRoiThreshold: Double = 0.50
     @Published var draftTesting: Bool = false
@@ -76,6 +79,22 @@ final class QianchuanManager: ObservableObject {
 
     var hasToken: Bool {
         !config.token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    var liveAccountCount: Int {
+        visibleItems.filter(\.live).count
+    }
+
+    var hasAnyLiveAccount: Bool {
+        liveAccountCount > 0
+    }
+
+    var shouldAutoSleepNow: Bool {
+        config.autoSleepWhenOffline
+            && hasToken
+            && summary != nil
+            && !manualWakeOverride
+            && !hasAnyLiveAccount
     }
 
     var allItems: [QianchuanItem] {
@@ -156,7 +175,9 @@ final class QianchuanManager: ObservableObject {
     func restartRefreshTimer() {
         refreshTimer?.invalidate()
         guard Defaults[.enableQianchuanFeature] || Defaults[.showQianchuanQuickIcon] || Defaults[.showQianchuanMenuBarItem] else { return }
-        let interval = max(60, TimeInterval(config.refreshIntervalSec))
+        let interval: TimeInterval = isSleepingOffline
+            ? max(120, TimeInterval(config.refreshIntervalSec))
+            : max(60, TimeInterval(config.refreshIntervalSec))
         refreshTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in
                 guard let self, self.isStarted, self.hasToken else { return }
@@ -168,6 +189,7 @@ final class QianchuanManager: ObservableObject {
     func restartRotateTimer() {
         rotateTimer?.invalidate()
         rotateTimer = nil
+        guard !isSleepingOffline else { return }
         guard config.rotateIntervalSec > 0 && config.pinnedAccountKey.isEmpty else { return }
         rotateTimer = Timer.scheduledTimer(withTimeInterval: TimeInterval(config.rotateIntervalSec), repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in
@@ -245,7 +267,10 @@ final class QianchuanManager: ObservableObject {
                         if self.rotateIndex >= self.visibleItems.count {
                             self.rotateIndex = 0
                         }
-                        self.evaluateDropAlerts()
+                        self.updateLiveSleepState(fromNetworkSync: true)
+                        if !self.isSleepingOffline {
+                            self.evaluateDropAlerts()
+                        }
                         self.notifyLayoutChanged()
                         self.onMenuBarUpdate?()
                         completion?(true, nil)
@@ -299,7 +324,10 @@ final class QianchuanManager: ObservableObject {
                     if self.rotateIndex >= self.visibleItems.count {
                         self.rotateIndex = 0
                     }
-                    self.evaluateDropAlerts()
+                    self.updateLiveSleepState(fromNetworkSync: true)
+                    if !self.isSleepingOffline {
+                        self.evaluateDropAlerts()
+                    }
                     self.notifyLayoutChanged()
                     self.onMenuBarUpdate?()
                 }
@@ -311,6 +339,63 @@ final class QianchuanManager: ObservableObject {
                 self.clearHintLater()
             }
         }.resume()
+    }
+
+    // MARK: - 根据网站开播状态自动关闭（休眠）与自动唤醒
+
+    func updateLiveSleepState(fromNetworkSync: Bool) {
+        if hasAnyLiveAccount && manualWakeOverride {
+            manualWakeOverride = false
+        }
+
+        let nextSleep = shouldAutoSleepNow
+        guard nextSleep != isSleepingOffline else { return }
+
+        let wasSleeping = isSleepingOffline
+        isSleepingOffline = nextSleep
+
+        if nextSleep {
+            if let alert = activeAlert, !alert.isTest {
+                activeAlert = nil
+                alertPulseTimer?.invalidate()
+                alertPulseTimer = nil
+                releaseAlertAutoCloseSuppression()
+            }
+            rotateTimer?.invalidate()
+            rotateTimer = nil
+            if DynamicIslandViewCoordinator.shared.currentView == .qianchuan {
+                DynamicIslandViewCoordinator.shared.currentView =
+                    HeaderToolbarStore.shared.renderedLeadingTabIDs.first?.notchView ?? .home
+            }
+            restartRefreshTimer()
+        } else {
+            restartRefreshTimer()
+            restartRotateTimer()
+            if wasSleeping && fromNetworkSync && hasAnyLiveAccount {
+                statusHint = "检测到开播，已自动唤醒"
+                clearHintLater()
+                if config.dropAlertSound {
+                    NSSound(named: NSSound.Name("Glass"))?.play()
+                }
+            }
+        }
+
+        HeaderToolbarStore.shared.objectWillChange.send()
+        notifyLayoutChanged()
+        onMenuBarUpdate?()
+    }
+
+    func toggleManualWakeOverride() {
+        manualWakeOverride.toggle()
+        updateLiveSleepState(fromNetworkSync: false)
+    }
+
+    func setAutoSleepWhenOffline(_ enabled: Bool) {
+        config.autoSleepWhenOffline = enabled
+        draftAutoSleepWhenOffline = enabled
+        manualWakeOverride = false
+        QianchuanConfigStore.save(config)
+        updateLiveSleepState(fromNetworkSync: false)
     }
 
     // MARK: - 15 分钟严重下滑检测与刘海联动
@@ -517,6 +602,7 @@ final class QianchuanManager: ObservableObject {
         }
         draftDropAlertEnabled = config.dropAlertEnabled
         draftDropAlertSound = config.dropAlertSound
+        draftAutoSleepWhenOffline = config.autoSleepWhenOffline
         draftDropPctThreshold = config.dropPctThreshold
         draftDropRoiThreshold = config.dropRoiThreshold
         draftFeedbackText = nil
@@ -557,11 +643,13 @@ final class QianchuanManager: ObservableObject {
         }
         config.dropAlertEnabled = draftDropAlertEnabled
         config.dropAlertSound = draftDropAlertSound
+        config.autoSleepWhenOffline = draftAutoSleepWhenOffline
         config.dropPctThreshold = draftDropPctThreshold
         config.dropRoiThreshold = draftDropRoiThreshold
         QianchuanConfigStore.save(config)
 
         rotateIndex = 0
+        updateLiveSleepState(fromNetworkSync: false)
         restartRefreshTimer()
         restartRotateTimer()
         notifyLayoutChanged()
