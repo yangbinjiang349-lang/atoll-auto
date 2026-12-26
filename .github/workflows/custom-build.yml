@@ -69,14 +69,36 @@ jobs:
       - name: Sign and Package ZIP & DMG
         run: |
           mkdir -p build/artifacts build/dmg_root
-          APP_SRC=$(find build/DerivedData/Build/Products/Release -maxdepth 2 -name "*.app" | head -n 1)
-          if [ -z "$APP_SRC" ]; then
-            echo "::error::未找到编译生成的 .app 产物"
+          echo "=== Release 目录产物 ==="
+          ls -la build/DerivedData/Build/Products/Release || true
+
+          if [ -d "build/DerivedData/Build/Products/Release/Atoll.app" ]; then
+            APP_SRC="build/DerivedData/Build/Products/Release/Atoll.app"
+          else
+            APP_SRC=$(find build/DerivedData/Build/Products/Release -maxdepth 1 -type d -name "*.app" | head -n 1)
+          fi
+
+          if [ -z "$APP_SRC" ] || [ ! -d "$APP_SRC" ]; then
+            echo "::error::未找到编译生成的 Atoll.app 产物"
             exit 1
           fi
-          echo "Found app: $APP_SRC"
+          echo "Found main app: $APP_SRC"
           APP_DEST="build/dmg_root/Atoll.app"
+          rm -rf "$APP_DEST"
           ditto "$APP_SRC" "$APP_DEST"
+
+          # 安全校验：确保是主应用而不是子组件（Updater.app 等）
+          if [ ! -f "$APP_DEST/Contents/MacOS/Atoll" ]; then
+            echo "::error::产物中缺少 Contents/MacOS/Atoll，可能抓取了错误的 .app"
+            ls -la "$APP_DEST/Contents/MacOS" || true
+            exit 1
+          fi
+          APP_MB=$(du -sm "$APP_DEST" | awk '{print $1}')
+          echo "Atoll.app size: ${APP_MB} MB"
+          if [ "$APP_MB" -lt 5 ]; then
+            echo "::error::Atoll.app 体积异常偏小 (${APP_MB} MB < 5 MB)，中止打包"
+            exit 1
+          fi
 
           # 本地 ad-hoc 签名并确保可执行
           codesign --force --deep --sign - "$APP_DEST"

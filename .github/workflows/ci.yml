@@ -1,16 +1,8 @@
 name: CI
 
 on:
-  push:
-    branches:
-      - main
-      - dev
-      - nightly
-      - alpha
-      - beta
-  pull_request:
-    branches:
-      - dev
+  # 已改为仅手动触发，避免与 custom-build.yml 争抢免费 macOS runner 并发名额
+  workflow_dispatch:
 
 jobs:
   build:
