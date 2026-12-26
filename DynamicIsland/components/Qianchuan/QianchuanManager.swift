@@ -172,7 +172,7 @@ final class QianchuanManager: ObservableObject {
         rotateTimer = Timer.scheduledTimer(withTimeInterval: TimeInterval(config.rotateIntervalSec), repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in
                 guard let self else { return }
-                if AppDelegate.shared?.viewModels.values.contains(where: { $0.notchState == .open }) == true {
+                if AppDelegate.shared?.isAnyNotchOpen == true {
                     return
                 }
                 let count = self.visibleItems.count
@@ -371,22 +371,13 @@ final class QianchuanManager: ObservableObject {
         }
     }
 
-    private func preferredNotchViewModel() -> DynamicIslandViewModel? {
-        guard let delegate = AppDelegate.shared else { return nil }
-        let coordinator = DynamicIslandViewCoordinator.shared
-        if let preferred = coordinator.preferredNSScreen(),
-           let match = delegate.viewModels[preferred] {
-            return match
-        }
-        if let main = NSScreen.main, let match = delegate.viewModels[main] {
-            return match
-        }
-        return delegate.viewModels.values.first ?? delegate.vm
+    private func preferredNotchViewModelAndWindow() -> (DynamicIslandViewModel, NSWindow?)? {
+        AppDelegate.shared?.activeNotchViewModelAndWindow()
     }
 
     private func releaseAlertAutoCloseSuppression() {
         guard let delegate = AppDelegate.shared else { return }
-        for vm in delegate.viewModels.values {
+        for vm in delegate.allActiveNotchViewModels() {
             vm.setAutoCloseSuppression(false, token: alertAutoCloseToken)
         }
         delegate.vm.setAutoCloseSuppression(false, token: alertAutoCloseToken)
@@ -413,17 +404,28 @@ final class QianchuanManager: ObservableObject {
             HeaderToolbarStore.shared.addLeadingTab(.qianchuan)
         }
 
-        AppDelegate.shared?.cancelPendingNotchAutoClose()
-        if let vm = preferredNotchViewModel() {
-            vm.setAutoCloseSuppression(true, token: alertAutoCloseToken)
-            vm.open(target: .qianchuan)
+        if let delegate = AppDelegate.shared {
+            delegate.cancelPendingNotchAutoClose()
+            for vm in delegate.allActiveNotchViewModels() {
+                vm.setAutoCloseSuppression(true, token: alertAutoCloseToken)
+            }
+            let (targetVM, targetWindow) = delegate.activeNotchViewModelAndWindow()
+            if let targetWindow {
+                targetWindow.alphaValue = 1
+                targetWindow.orderFrontRegardless()
+            }
+            targetVM.open(target: .qianchuan)
+            DispatchQueue.main.async { [weak self, weak targetWindow] in
+                targetWindow?.orderFrontRegardless()
+                self?.notifyLayoutChanged()
+            }
         }
 
         notifyLayoutChanged()
         onMenuBarUpdate?()
     }
 
-    func acknowledgeAlert(_ ev: QianchuanDropAlertEvent, closeNotch: Bool = false) {
+    func acknowledgeAlert(_ ev: QianchuanDropAlertEvent, closeNotch: Bool = true) {
         if !ev.isTest {
             acknowledgedAlertIds.insert(ev.id)
         }
@@ -434,11 +436,17 @@ final class QianchuanManager: ObservableObject {
         alertPulseTimer = nil
         releaseAlertAutoCloseSuppression()
 
-        if let vm = preferredNotchViewModel() {
-            if closeNotch {
-                vm.close()
-            } else {
-                vm.shouldRecheckHover.toggle()
+        if let delegate = AppDelegate.shared {
+            for vm in delegate.allActiveNotchViewModels() {
+                if closeNotch {
+                    if vm.notchState == .open {
+                        withAnimation(.smooth(duration: 0.25)) {
+                            vm.close()
+                        }
+                    }
+                } else {
+                    vm.shouldRecheckHover.toggle()
+                }
             }
         }
 
@@ -461,7 +469,19 @@ final class QianchuanManager: ObservableObject {
             openUrl: sample?.openUrl ?? (cleanBaseUrl(config.baseUrl) + "/#/monitor"),
             isTest: true
         )
-        presentNotchAlert(ev, playSound: draftDropAlertSound)
+        if let (targetVM, _) = preferredNotchViewModelAndWindow(), targetVM.notchState == .open {
+            isInlineSettingsOpen = false
+            withAnimation(.smooth(duration: 0.2)) {
+                targetVM.close()
+            }
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .milliseconds(550))
+                guard let self else { return }
+                self.presentNotchAlert(ev, playSound: self.draftDropAlertSound)
+            }
+        } else {
+            presentNotchAlert(ev, playSound: draftDropAlertSound)
+        }
     }
 
     private func clearHintLater() {

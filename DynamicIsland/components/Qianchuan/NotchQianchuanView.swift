@@ -157,7 +157,7 @@ struct NotchQianchuanView: View {
                         manager.openWorkbench(alert.openUrl)
                     },
                     onAcknowledge: {
-                        manager.acknowledgeAlert(alert, closeNotch: false)
+                        manager.acknowledgeAlert(alert, closeNotch: true)
                     }
                 )
             }

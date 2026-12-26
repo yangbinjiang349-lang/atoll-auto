@@ -94,12 +94,59 @@ final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
 }
 
 extension AppDelegate {
+    private static weak var sharedInstance: AppDelegate?
+
     static var shared: AppDelegate? {
-        NSApplication.shared.delegate as? AppDelegate
+        sharedInstance ?? (NSApplication.shared.delegate as? AppDelegate)
     }
 }
 
 class AppDelegate: NSObject, NSApplicationDelegate {
+    override init() {
+        super.init()
+        AppDelegate.sharedInstance = self
+    }
+
+    @MainActor
+    var isAnyNotchOpen: Bool {
+        if Defaults[.showOnAllDisplays] && !viewModels.isEmpty {
+            return viewModels.values.contains { $0.notchState == .open }
+        }
+        return vm.notchState == .open
+    }
+
+    @MainActor
+    func activeNotchViewModelAndWindow() -> (DynamicIslandViewModel, NSWindow?) {
+        guard Defaults[.showOnAllDisplays] else {
+            return (vm, window)
+        }
+        let mouseLocation = NSEvent.mouseLocation
+        if let screen = NSScreen.screens.first(where: { $0.frame.contains(mouseLocation) }),
+           let matchVM = viewModels[screen] {
+            return (matchVM, windows[screen])
+        }
+        if let preferred = coordinator.preferredNSScreen(),
+           let matchVM = viewModels[preferred] {
+            return (matchVM, windows[preferred])
+        }
+        if let main = NSScreen.main,
+           let matchVM = viewModels[main] {
+            return (matchVM, windows[main])
+        }
+        if let first = viewModels.first {
+            return (first.value, windows[first.key])
+        }
+        return (vm, window)
+    }
+
+    @MainActor
+    func allActiveNotchViewModels() -> [DynamicIslandViewModel] {
+        if Defaults[.showOnAllDisplays] && !viewModels.isEmpty {
+            return Array(viewModels.values)
+        }
+        return [vm]
+    }
+
     var statusItem: NSStatusItem?
     var windows: [NSScreen: NSWindow] = [:]
     var viewModels: [NSScreen: DynamicIslandViewModel] = [:]
@@ -740,6 +787,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
     
     func applicationDidFinishLaunching(_ notification: Notification) {
+        AppDelegate.sharedInstance = self
         let userInfo: [String: Any] = [
             AtollDistributedNotifications.UserInfoKey.sourcePID: NSNumber(value: ProcessInfo.processInfo.processIdentifier)
         ]

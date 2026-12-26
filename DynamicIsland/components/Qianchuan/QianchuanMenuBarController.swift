@@ -144,16 +144,7 @@ final class QianchuanMenuBarController: NSObject {
     }
 
     private func activeViewModel() -> DynamicIslandViewModel? {
-        guard let delegate = AppDelegate.shared else { return nil }
-        let coordinator = DynamicIslandViewCoordinator.shared
-        if let preferred = coordinator.preferredNSScreen(),
-           let match = delegate.viewModels[preferred] {
-            return match
-        }
-        if let main = NSScreen.main, let match = delegate.viewModels[main] {
-            return match
-        }
-        return delegate.viewModels.values.first ?? delegate.vm
+        AppDelegate.shared?.activeNotchViewModelAndWindow().0
     }
 
     private func toggleQianchuanNotch() {

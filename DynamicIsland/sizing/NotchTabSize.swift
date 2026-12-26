@@ -138,7 +138,7 @@ enum QianchuanTabLayout {
         let manager = QianchuanManager.shared
         let header = headerHeight(closedNotchHeight: closedNotchHeight)
         let screenHeight = NSScreen.main?.visibleFrame.height ?? 850
-        let maxHeight = max(340, min(screenHeight * 0.56, 460))
+        let maxHeight = max(380, min(screenHeight * 0.62, 520))
 
         if manager.isInlineSettingsOpen {
             return min(max(336, header + 300), maxHeight)
@@ -147,24 +147,24 @@ enum QianchuanTabLayout {
         let count = manager.visibleItems.count
         let alertExtra: CGFloat
         if let alert = manager.activeAlert {
-            alertExtra = 76 + CGFloat(max(1, alert.reasons.count)) * 18
+            alertExtra = 108 + CGFloat(max(1, alert.reasons.count)) * 22
         } else {
             alertExtra = 0
         }
         let errExtra: CGFloat = manager.errorMessage != nil ? 34 : 0
-        let chromeHeight: CGFloat = 58
+        let chromeHeight: CGFloat = 68
 
         let contentHeight: CGFloat
         if count == 0 {
             contentHeight = 86
         } else if count == 1 {
             // 单户：单列全宽舒展卡片，紧贴内容不留大片黑底
-            contentHeight = 96
+            contentHeight = 110
         } else {
             let rows = Int(ceil(Double(count) / 2.0))
             let visibleRows = min(rows, 3)
-            let cardsHeight = CGFloat(visibleRows) * 90 + CGFloat(max(0, visibleRows - 1)) * 8
-            let totalsFooterHeight: CGFloat = 30
+            let cardsHeight = CGFloat(visibleRows) * 96 + CGFloat(max(0, visibleRows - 1)) * 8
+            let totalsFooterHeight: CGFloat = 34
             contentHeight = cardsHeight + totalsFooterHeight
         }
 
