@@ -291,6 +291,7 @@ private enum SettingsSearchIndex {
         SettingsSearchEntry(tab: .general, title: "Clean screen", keywords: ["cleaning", "black screen", "wipe", "display"], highlightID: SettingsTab.general.highlightID(for: "Clean screen")),
         SettingsSearchEntry(tab: .general, title: "Clean keyboard", keywords: ["cleaning", "lock keyboard", "wipe", "keys"], highlightID: SettingsTab.general.highlightID(for: "Clean keyboard")),
         SettingsSearchEntry(tab: .toolbar, title: "顶部栏定制 / 添加删除排序", keywords: ["顶部栏", "排序", "添加", "删除", "自定义", "toolbar", "tabs", "reorder"], highlightID: nil),
+        SettingsSearchEntry(tab: .hyperkey, title: "Fn 超级键 (Hyperkey)", keywords: ["fn", "hyperkey", "超级键", "修饰键", "快捷键", "caps lock", "地球键"], highlightID: nil),
         SettingsSearchEntry(tab: .qianchuan, title: "千川实时盯盘", keywords: ["千川", "盯盘", "roi", "消耗", "成交", "告警", "qianchuan"], highlightID: nil),
 
         // Live Activities
@@ -825,6 +826,7 @@ struct SettingsView: View {
             .general,
             .appearance,
             .toolbar,
+            .hyperkey,
             // Media & Display
             .media,
             .liveActivities,

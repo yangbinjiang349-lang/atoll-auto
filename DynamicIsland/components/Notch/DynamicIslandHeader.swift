@@ -103,6 +103,14 @@ struct DynamicIslandHeader: View {
             .frame(width: 20, height: 20)
     }
 
+    private var trailingSpacing: CGFloat {
+        toolbarStore.visibleTrailingItemIDs.count > 4 ? 4 : 8
+    }
+
+    private var trailingButtonSize: CGFloat {
+        toolbarStore.visibleTrailingItemIDs.count > 4 ? 26 : 30
+    }
+
     var body: some View {
         HStack(spacing: 0) {
             HStack {
@@ -135,7 +143,7 @@ struct DynamicIslandHeader: View {
             // 30pt targets sitting 4pt apart read as one run of buttons rather
             // than as separate ones; 8 is the gap Apple leaves between controls
             // of this size.
-            HStack(spacing: 8) {
+            HStack(spacing: trailingSpacing) {
                 if vm.notchState == .open && !enableMinimalisticUI {
                     ForEach(toolbarStore.visibleTrailingItemIDs, id: \.self) { itemID in
                         trailingControlView(for: itemID)
@@ -251,7 +259,7 @@ private extension DynamicIslandHeader {
             }) {
                 Capsule()
                     .fill(.black)
-                    .frame(width: 30, height: 30)
+                    .frame(width: trailingButtonSize, height: trailingButtonSize)
                     .overlay {
                         headerGlyph(
                             "chart.line.uptrend.xyaxis",
@@ -279,7 +287,7 @@ private extension DynamicIslandHeader {
             }) {
                 Capsule()
                     .fill(.black)
-                    .frame(width: 30, height: 30)
+                    .frame(width: trailingButtonSize, height: trailingButtonSize)
                     .overlay {
                         headerGlyph("web.camera")
                     }
@@ -303,7 +311,7 @@ private extension DynamicIslandHeader {
             }) {
                 Capsule()
                     .fill(.black)
-                    .frame(width: 30, height: 30)
+                    .frame(width: trailingButtonSize, height: trailingButtonSize)
                     .overlay {
                         headerGlyph("list.clipboard")
                     }
@@ -337,7 +345,7 @@ private extension DynamicIslandHeader {
             }) {
                 Capsule()
                     .fill(.black)
-                    .frame(width: 30, height: 30)
+                    .frame(width: trailingButtonSize, height: trailingButtonSize)
                     .overlay {
                         headerGlyph("eyedropper")
                     }
@@ -363,7 +371,7 @@ private extension DynamicIslandHeader {
             }) {
                 Capsule()
                     .fill(.black)
-                    .frame(width: 30, height: 30)
+                    .frame(width: trailingButtonSize, height: trailingButtonSize)
                     .overlay {
                         headerGlyph("timer")
                     }
@@ -389,7 +397,7 @@ private extension DynamicIslandHeader {
             }) {
                 Capsule()
                     .fill(.black)
-                    .frame(width: 30, height: 30)
+                    .frame(width: trailingButtonSize, height: trailingButtonSize)
                     .overlay {
                         headerGlyph("slider.vertical.3")
                     }
@@ -415,7 +423,7 @@ private extension DynamicIslandHeader {
             }) {
                 Capsule()
                     .fill(.black)
-                    .frame(width: 30, height: 30)
+                    .frame(width: trailingButtonSize, height: trailingButtonSize)
                     .overlay {
                         headerGlyph(
                             caffeinateManager.isActive ? "cup.and.saucer.fill" : "cup.and.saucer",
@@ -440,6 +448,7 @@ private extension DynamicIslandHeader {
             QuickToggleButton(
                 isActive: screenCleaningManager.isActive,
                 help: "Clean screen",
+                size: trailingButtonSize,
                 action: { screenCleaningManager.toggle() }
             ) {
                 headerGlyph(
@@ -452,6 +461,7 @@ private extension DynamicIslandHeader {
             QuickToggleButton(
                 isActive: keyboardCleaningManager.isActive,
                 help: "Clean keyboard",
+                size: trailingButtonSize,
                 action: { keyboardCleaningManager.toggle() }
             ) {
                 headerGlyph(
@@ -466,7 +476,7 @@ private extension DynamicIslandHeader {
             }) {
                 Capsule()
                     .fill(.black)
-                    .frame(width: 30, height: 30)
+                    .frame(width: trailingButtonSize, height: trailingButtonSize)
                     .overlay {
                         headerGlyph("slider.horizontal.3")
                     }
@@ -482,7 +492,7 @@ private extension DynamicIslandHeader {
             }) {
                 Capsule()
                     .fill(.black)
-                    .frame(width: 30, height: 30)
+                    .frame(width: trailingButtonSize, height: trailingButtonSize)
                     .overlay {
                         ZStack(alignment: .topTrailing) {
                             let iconColor: Color = {
@@ -521,7 +531,7 @@ private extension DynamicIslandHeader {
             }) {
                 Capsule()
                     .fill(.black)
-                    .frame(width: 30, height: 30)
+                    .frame(width: trailingButtonSize, height: trailingButtonSize)
                     .overlay {
                         headerGlyph("gearshape")
                     }
@@ -531,19 +541,19 @@ private extension DynamicIslandHeader {
         case .recording:
             if !shouldSuppressStatusIndicators {
                 RecordingIndicator()
-                    .frame(width: 30, height: 30)
+                    .frame(width: trailingButtonSize, height: trailingButtonSize)
             }
 
         case .focus:
             if doNotDisturbManager.isDoNotDisturbActive && !shouldSuppressStatusIndicators {
                 FocusIndicator()
-                    .frame(width: 30, height: 30)
+                    .frame(width: trailingButtonSize, height: trailingButtonSize)
                     .transition(.opacity)
             }
 
         case .battery:
             DynamicIslandBatteryView(
-                batteryWidth: 30,
+                batteryWidth: trailingButtonSize,
                 isCharging: batteryModel.isCharging,
                 isInLowPowerMode: batteryModel.isInLowPowerMode,
                 isPluggedIn: batteryModel.isPluggedIn,
@@ -569,6 +579,7 @@ private extension DynamicIslandHeader {
 private struct QuickToggleButton<Glyph: View>: View {
     let isActive: Bool
     let help: LocalizedStringKey
+    var size: CGFloat = 30
     let action: () -> Void
     @ViewBuilder let glyph: Glyph
 
@@ -576,7 +587,7 @@ private struct QuickToggleButton<Glyph: View>: View {
         Button(action: action) {
             Capsule()
                 .fill(.black)
-                .frame(width: 30, height: 30)
+                .frame(width: size, height: size)
                 .overlay { glyph }
         }
         .buttonStyle(PlainButtonStyle())
