@@ -343,7 +343,7 @@ final class QianchuanManager: ObservableObject {
                 reasons.append("15m 成交暴跌 \(Int(abs(round(gp))))%（\(QianchuanFmt.moneyCompact(prevG)) → \(QianchuanFmt.moneyCompact(curG))）")
             }
 
-            let effBk = min(item.breakevenRoi, item.targetRoi)
+            let effBk = item.breakevenRoi
             if let rd = item.delta15RoiDiff, rd <= -config.dropRoiThreshold {
                 if item.prev15Roi != nil {
                     reasons.append("15m ROI 骤降 \(String(format: "%.2f", abs(rd)))（\(QianchuanFmt.roi(item.prev15Roi)) → \(QianchuanFmt.roi(item.win15Roi))）")
