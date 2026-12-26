@@ -42,6 +42,7 @@ final class QianchuanManager: ObservableObject {
             }
         }
     }
+    @Published var alertPulseBright: Bool = true
     @Published private(set) var layoutVersion: Int = 0
 
     // 设置表单草稿
@@ -61,8 +62,9 @@ final class QianchuanManager: ObservableObject {
     private var rotateIndex: Int = 0
     private var refreshTimer: Timer?
     private var rotateTimer: Timer?
+    private var alertPulseTimer: Timer?
+    private let alertAutoCloseToken = UUID()
     private var acknowledgedAlertIds: Set<String> = []
-    private let alertBanner = QianchuanAlertBannerController()
     private var isStarted = false
 
     var onMenuBarUpdate: (() -> Void)?
@@ -70,13 +72,6 @@ final class QianchuanManager: ObservableObject {
     private init() {
         self.config = QianchuanConfigStore.load()
         loadDraftsFromConfig()
-
-        alertBanner.onAcknowledge = { [weak self] ev in
-            self?.acknowledgeAlert(ev)
-        }
-        alertBanner.onOpenUrl = { [weak self] url in
-            self?.openWorkbench(url)
-        }
     }
 
     var hasToken: Bool {
@@ -151,9 +146,11 @@ final class QianchuanManager: ObservableObject {
         isStarted = false
         refreshTimer?.invalidate()
         rotateTimer?.invalidate()
+        alertPulseTimer?.invalidate()
         refreshTimer = nil
         rotateTimer = nil
-        alertBanner.hide()
+        alertPulseTimer = nil
+        releaseAlertAutoCloseSuppression()
     }
 
     func restartRefreshTimer() {
@@ -368,31 +365,84 @@ final class QianchuanManager: ObservableObject {
                     openUrl: item.openUrl ?? cleanBaseUrl(config.baseUrl) + "/#/monitor",
                     isTest: false
                 )
-                activeAlert = ev
-                alertBanner.show(event: ev, playSound: config.dropAlertSound)
-                onMenuBarUpdate?()
-                DynamicIslandViewCoordinator.shared.toggleSneakPeek(
-                    status: true,
-                    type: .reminder,
-                    duration: 8,
-                    icon: "exclamationmark.triangle.fill",
-                    title: "\(ev.shortName) 15m严重下滑",
-                    subtitle: ev.reasons.first ?? "",
-                    accentColor: QianchuanPalette.rose
-                )
+                presentNotchAlert(ev, playSound: config.dropAlertSound)
                 return
             }
         }
     }
 
-    func acknowledgeAlert(_ ev: QianchuanDropAlertEvent) {
+    private func preferredNotchViewModel() -> DynamicIslandViewModel? {
+        guard let delegate = AppDelegate.shared else { return nil }
+        let coordinator = DynamicIslandViewCoordinator.shared
+        if let preferred = coordinator.preferredNSScreen(),
+           let match = delegate.viewModels[preferred] {
+            return match
+        }
+        if let main = NSScreen.main, let match = delegate.viewModels[main] {
+            return match
+        }
+        return delegate.viewModels.values.first ?? delegate.vm
+    }
+
+    private func releaseAlertAutoCloseSuppression() {
+        guard let delegate = AppDelegate.shared else { return }
+        for vm in delegate.viewModels.values {
+            vm.setAutoCloseSuppression(false, token: alertAutoCloseToken)
+        }
+        delegate.vm.setAutoCloseSuppression(false, token: alertAutoCloseToken)
+    }
+
+    private func presentNotchAlert(_ ev: QianchuanDropAlertEvent, playSound: Bool) {
+        activeAlert = ev
+        isInlineSettingsOpen = false
+        alertPulseBright = true
+
+        alertPulseTimer?.invalidate()
+        alertPulseTimer = Timer.scheduledTimer(withTimeInterval: 0.72, repeats: true) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self, self.activeAlert != nil else { return }
+                self.alertPulseBright.toggle()
+            }
+        }
+
+        if playSound {
+            NSSound(named: NSSound.Name("Glass"))?.play()
+        }
+
+        if !Defaults[.enableQianchuanFeature] {
+            HeaderToolbarStore.shared.addLeadingTab(.qianchuan)
+        }
+
+        AppDelegate.shared?.cancelPendingNotchAutoClose()
+        if let vm = preferredNotchViewModel() {
+            vm.setAutoCloseSuppression(true, token: alertAutoCloseToken)
+            vm.open(target: .qianchuan)
+        }
+
+        notifyLayoutChanged()
+        onMenuBarUpdate?()
+    }
+
+    func acknowledgeAlert(_ ev: QianchuanDropAlertEvent, closeNotch: Bool = false) {
         if !ev.isTest {
             acknowledgedAlertIds.insert(ev.id)
         }
         if activeAlert?.id == ev.id {
             activeAlert = nil
         }
-        alertBanner.hide()
+        alertPulseTimer?.invalidate()
+        alertPulseTimer = nil
+        releaseAlertAutoCloseSuppression()
+
+        if let vm = preferredNotchViewModel() {
+            if closeNotch {
+                vm.close()
+            } else {
+                vm.shouldRecheckHover.toggle()
+            }
+        }
+
+        notifyLayoutChanged()
         onMenuBarUpdate?()
     }
 
@@ -411,16 +461,7 @@ final class QianchuanManager: ObservableObject {
             openUrl: sample?.openUrl ?? (cleanBaseUrl(config.baseUrl) + "/#/monitor"),
             isTest: true
         )
-        alertBanner.show(event: ev, playSound: draftDropAlertSound)
-        DynamicIslandViewCoordinator.shared.toggleSneakPeek(
-            status: true,
-            type: .reminder,
-            duration: 6,
-            icon: "exclamationmark.triangle.fill",
-            title: "\(ev.shortName) 提醒效果预览",
-            subtitle: ev.reasons.first ?? "",
-            accentColor: QianchuanPalette.rose
-        )
+        presentNotchAlert(ev, playSound: draftDropAlertSound)
     }
 
     private func clearHintLater() {

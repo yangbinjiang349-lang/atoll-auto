@@ -149,44 +149,17 @@ struct NotchQianchuanView: View {
     private var dashboardBody: some View {
         VStack(spacing: 7) {
             if let alert = manager.activeAlert {
-                HStack(spacing: 8) {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundColor(QianchuanPalette.rose)
-                        .font(.system(size: 12))
-                    Text("\(alert.shortName) 15m 严重下滑：\(alert.reasons.first ?? "")")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundColor(Color(red: 1.0, green: 0.82, blue: 0.88))
-                        .lineLimit(1)
-                    Spacer()
-                    Button(action: {
-                        manager.acknowledgeAlert(alert)
+                QianchuanInlineAlertCard(
+                    alert: alert,
+                    pulseBright: manager.alertPulseBright,
+                    onOpen: {
+                        manager.acknowledgeAlert(alert, closeNotch: true)
                         manager.openWorkbench(alert.openUrl)
-                    }) {
-                        Text("去查看")
-                            .font(.system(size: 10.5, weight: .semibold))
-                            .foregroundColor(.white)
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 2.5)
-                            .background(QianchuanPalette.rose)
-                            .cornerRadius(5)
+                    },
+                    onAcknowledge: {
+                        manager.acknowledgeAlert(alert, closeNotch: false)
                     }
-                    .buttonStyle(.plain)
-                    Button(action: { manager.acknowledgeAlert(alert) }) {
-                        Text("知道了")
-                            .font(.system(size: 10.5))
-                            .foregroundColor(.white.opacity(0.85))
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 2.5)
-                            .background(Color.white.opacity(0.14))
-                            .cornerRadius(5)
-                    }
-                    .buttonStyle(.plain)
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .background(QianchuanPalette.rose.opacity(0.18))
-                .overlay(RoundedRectangle(cornerRadius: 8).stroke(QianchuanPalette.rose.opacity(0.65), lineWidth: 1))
-                .cornerRadius(8)
+                )
             }
 
             if let err = manager.errorMessage {
@@ -306,7 +279,7 @@ struct NotchQianchuanView: View {
                         Toggle("菜单栏常驻", isOn: $showQianchuanMenuBarItem)
                             .font(.system(size: 11))
                             .foregroundColor(.white.opacity(0.88))
-                        Toggle("15m下滑弹窗", isOn: $manager.draftDropAlertEnabled)
+                        Toggle("自动放大预警", isOn: $manager.draftDropAlertEnabled)
                             .font(.system(size: 11))
                             .foregroundColor(.white.opacity(0.88))
                         Toggle("提示音", isOn: $manager.draftDropAlertSound)
@@ -436,6 +409,119 @@ struct NotchQianchuanView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+struct QianchuanInlineAlertCard: View {
+    let alert: QianchuanDropAlertEvent
+    let pulseBright: Bool
+    let onOpen: () -> Void
+    let onAcknowledge: () -> Void
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 11, style: .continuous)
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 7) {
+                Circle()
+                    .fill(pulseBright ? Color.white : QianchuanPalette.rose)
+                    .frame(width: 8, height: 8)
+                    .shadow(color: Color.white.opacity(pulseBright ? 0.85 : 0.2), radius: 4)
+                Text(alert.isTest ? "提醒效果预览 · 15分钟严重下滑" : "15 分钟数据严重下滑")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundColor(.white)
+                Text(alert.shortName)
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundColor(.white)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 1.5)
+                    .background(Color.black.opacity(0.26))
+                    .clipShape(Capsule())
+                Spacer()
+                if !alert.lastTs.isEmpty {
+                    Text(String(alert.lastTs.suffix(8)))
+                        .font(.system(size: 10.5).monospacedDigit())
+                        .foregroundColor(.white.opacity(0.8))
+                }
+                Button(action: onAcknowledge) {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundColor(.white.opacity(0.92))
+                        .frame(width: 20, height: 20)
+                        .background(Color.black.opacity(0.22))
+                        .clipShape(Circle())
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 11)
+            .padding(.vertical, 6.5)
+            .background(
+                LinearGradient(
+                    colors: [
+                        Color(red: 0.92, green: 0.14, blue: 0.34).opacity(pulseBright ? 0.96 : 0.76),
+                        Color(red: 0.68, green: 0.08, blue: 0.24).opacity(pulseBright ? 0.94 : 0.74)
+                    ],
+                    startPoint: .leading,
+                    endPoint: .trailing
+                )
+            )
+
+            HStack(alignment: .center, spacing: 10) {
+                VStack(alignment: .leading, spacing: 3.5) {
+                    ForEach(Array(alert.reasons.enumerated()), id: \.offset) { _, reason in
+                        HStack(alignment: .top, spacing: 5) {
+                            Text("•")
+                                .font(.system(size: 12, weight: .bold))
+                                .foregroundColor(QianchuanPalette.rose)
+                            Text(reason)
+                                .font(.system(size: 11.5, weight: .medium).monospacedDigit())
+                                .foregroundColor(Color(red: 1.0, green: 0.86, blue: 0.90))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+                Spacer(minLength: 6)
+                HStack(spacing: 6) {
+                    Button(action: onOpen) {
+                        HStack(spacing: 3) {
+                            Text("去工作台")
+                            Image(systemName: "arrow.up.right")
+                                .font(.system(size: 9.5, weight: .bold))
+                        }
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5.5)
+                        .background(QianchuanPalette.rose)
+                        .cornerRadius(7)
+                    }
+                    .buttonStyle(.plain)
+                    .fixedSize()
+
+                    Button(action: onAcknowledge) {
+                        Text(alert.isTest ? "关闭预览" : "知道了")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundColor(.white.opacity(0.9))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5.5)
+                            .background(Color.white.opacity(0.13))
+                            .cornerRadius(7)
+                    }
+                    .buttonStyle(.plain)
+                    .fixedSize()
+                }
+            }
+            .padding(.horizontal, 11)
+            .padding(.bottom, 8.5)
+        }
+        .background(Color(red: 0.11, green: 0.05, blue: 0.08).opacity(0.94))
+        .clipShape(shape)
+        .overlay(
+            shape.strokeBorder(
+                QianchuanPalette.rose.opacity(pulseBright ? 0.92 : 0.42),
+                lineWidth: pulseBright ? 1.8 : 1.1
+            )
+        )
+        .shadow(color: QianchuanPalette.rose.opacity(pulseBright ? 0.28 : 0.08), radius: 8, x: 0, y: 0)
     }
 }
 
@@ -894,7 +980,7 @@ struct QianchuanSettingsPane: View {
             }
 
             Section("15 分钟严重下滑告警") {
-                Toggle("启用置顶红闪弹窗提醒（不抢输入焦点）", isOn: $manager.draftDropAlertEnabled)
+                Toggle("15 分钟下滑时自动放大刘海红闪预警", isOn: $manager.draftDropAlertEnabled)
                 Toggle("同时播放提示音（Glass）", isOn: $manager.draftDropAlertSound)
                     .disabled(!manager.draftDropAlertEnabled)
                 Picker("消耗/成交跌幅阈值", selection: $manager.draftDropPctThreshold) {

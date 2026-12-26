@@ -145,7 +145,12 @@ enum QianchuanTabLayout {
         }
 
         let count = manager.visibleItems.count
-        let alertExtra: CGFloat = manager.activeAlert != nil ? 38 : 0
+        let alertExtra: CGFloat
+        if let alert = manager.activeAlert {
+            alertExtra = 76 + CGFloat(max(1, alert.reasons.count)) * 18
+        } else {
+            alertExtra = 0
+        }
         let errExtra: CGFloat = manager.errorMessage != nil ? 34 : 0
         let chromeHeight: CGFloat = 58
 
