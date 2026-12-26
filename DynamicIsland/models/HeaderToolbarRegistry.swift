@@ -76,6 +76,7 @@ enum HeaderTrailingItemID: String, CaseIterable, Codable, Identifiable, Hashable
     case timerPopover
     case perAppVolume
     case caffeinate
+    case hyperkey
     case screenCleaning
     case keyboardCleaning
     case customizeToolbar
@@ -116,6 +117,7 @@ enum HeaderToolbarDefaults {
         .timerPopover,
         .perAppVolume,
         .caffeinate,
+        .hyperkey,
         .customizeToolbar,
         .settings,
         .recording,
@@ -239,6 +241,12 @@ enum HeaderToolbarRegistry {
             subtitle: "临时锁定键盘输入方便擦拭按键",
             icon: "keyboard.badge.eye"
         ),
+        .hyperkey: HeaderTrailingDescriptor(
+            id: .hyperkey,
+            title: "Fn 超级键",
+            subtitle: "将 Fn 键映射为 ⌃⌥⌘⇧ 超级修饰键，一键开关与查看状态",
+            icon: "command.square"
+        ),
         .customizeToolbar: HeaderTrailingDescriptor(
             id: .customizeToolbar,
             title: "定制顶部栏",
@@ -248,7 +256,7 @@ enum HeaderToolbarRegistry {
         .settings: HeaderTrailingDescriptor(
             id: .settings,
             title: "系统设置",
-            subtitle: "打开 Atoll 设置窗口",
+            subtitle: "打开 Easy 设置窗口",
             icon: "gearshape"
         ),
         .recording: HeaderTrailingDescriptor(
@@ -345,6 +353,8 @@ final class HeaderToolbarStore: ObservableObject {
         publishers.append(voidPublisher(.showPerAppVolumeIcon))
         publishers.append(voidPublisher(.enableCaffeinate))
         publishers.append(voidPublisher(.showCaffeinateIcon))
+        publishers.append(voidPublisher(.showHyperkeyHeaderIcon))
+        publishers.append(voidPublisher(.enableHyperkey))
         publishers.append(voidPublisher(.showScreenCleaningIcon))
         publishers.append(voidPublisher(.showKeyboardCleaningIcon))
         publishers.append(voidPublisher(.settingsIconInNotch))
@@ -363,46 +373,65 @@ final class HeaderToolbarStore: ObservableObject {
     // MARK: - 首次启动迁移
 
     func migrateIfNeeded() {
-        guard !Defaults[.didInitializeCustomHeaderLayout] else { return }
-
-        var initialLeading: [NotchTabItemID] = []
-        for id in [NotchTabItemID.home, .qianchuan, .shelf, .timer, .stats, .llmUsage, .notes, .terminal] {
-            if id == .qianchuan || isLeadingFeatureEnabled(id) {
-                initialLeading.append(id)
+        if !Defaults[.didInitializeCustomHeaderLayout] {
+            var initialLeading: [NotchTabItemID] = []
+            for id in [NotchTabItemID.home, .qianchuan, .shelf, .timer, .stats, .llmUsage, .notes, .terminal] {
+                if id == .qianchuan || isLeadingFeatureEnabled(id) {
+                    initialLeading.append(id)
+                }
             }
-        }
-        if initialLeading.isEmpty {
-            initialLeading = HeaderToolbarDefaults.leadingTabs
-        }
-
-        var initialTrailing: [HeaderTrailingItemID] = []
-        let allTrailingCandidates: [HeaderTrailingItemID] = [
-            .mirror,
-            .clipboard,
-            .colorPicker,
-            .timerPopover,
-            .perAppVolume,
-            .caffeinate,
-            .screenCleaning,
-            .keyboardCleaning,
-            .customizeToolbar,
-            .settings,
-            .recording,
-            .focus,
-            .battery
-        ]
-        for id in allTrailingCandidates {
-            if id == .customizeToolbar || isTrailingFeatureEnabled(id) {
-                initialTrailing.append(id)
+            if initialLeading.isEmpty {
+                initialLeading = HeaderToolbarDefaults.leadingTabs
             }
+
+            var initialTrailing: [HeaderTrailingItemID] = []
+            let allTrailingCandidates: [HeaderTrailingItemID] = [
+                .mirror,
+                .clipboard,
+                .colorPicker,
+                .timerPopover,
+                .perAppVolume,
+                .caffeinate,
+                .hyperkey,
+                .screenCleaning,
+                .keyboardCleaning,
+                .customizeToolbar,
+                .settings,
+                .recording,
+                .focus,
+                .battery
+            ]
+            for id in allTrailingCandidates {
+                if id == .customizeToolbar || id == .hyperkey || isTrailingFeatureEnabled(id) {
+                    initialTrailing.append(id)
+                }
+            }
+
+            Defaults[.enableQianchuanFeature] = true
+            Defaults[.showCustomizeToolbarIcon] = true
+            Defaults[.showHyperkeyHeaderIcon] = true
+            Defaults[.customLeadingTabsOrder] = deduplicated(initialLeading)
+            Defaults[.customTrailingHeaderOrder] = deduplicated(initialTrailing)
+            Defaults[.didInitializeCustomHeaderLayout] = true
+            Defaults[.didAddHyperkeyToToolbar] = true
+            reloadFromDefaults()
         }
 
-        Defaults[.enableQianchuanFeature] = true
-        Defaults[.showCustomizeToolbarIcon] = true
-        Defaults[.customLeadingTabsOrder] = deduplicated(initialLeading)
-        Defaults[.customTrailingHeaderOrder] = deduplicated(initialTrailing)
-        Defaults[.didInitializeCustomHeaderLayout] = true
-        reloadFromDefaults()
+        // 幂等升级迁移：确保旧配置升级后也会自动把「Fn 超级键」图标插入顶部栏
+        if !Defaults[.didAddHyperkeyToToolbar] {
+            var trailing = deduplicated(Defaults[.customTrailingHeaderOrder])
+            if !trailing.contains(.hyperkey) {
+                if let idx = trailing.firstIndex(of: .customizeToolbar) {
+                    trailing.insert(.hyperkey, at: idx)
+                } else {
+                    trailing.append(.hyperkey)
+                }
+                Defaults[.customTrailingHeaderOrder] = trailing
+            }
+            Defaults[.showHyperkeyHeaderIcon] = true
+            Defaults[.didAddHyperkeyToToolbar] = true
+            reloadFromDefaults()
+        }
     }
 
     private func reloadFromDefaults() {
@@ -609,6 +638,8 @@ final class HeaderToolbarStore: ObservableObject {
             return Defaults[.enablePerAppVolume] && Defaults[.showPerAppVolumeIcon]
         case .caffeinate:
             return Defaults[.enableCaffeinate] && Defaults[.showCaffeinateIcon]
+        case .hyperkey:
+            return Defaults[.showHyperkeyHeaderIcon]
         case .screenCleaning:
             return Defaults[.showScreenCleaningIcon]
         case .keyboardCleaning:
@@ -662,6 +693,8 @@ final class HeaderToolbarStore: ObservableObject {
         case .caffeinate:
             if enabled { Defaults[.enableCaffeinate] = true }
             Defaults[.showCaffeinateIcon] = enabled
+        case .hyperkey:
+            Defaults[.showHyperkeyHeaderIcon] = enabled
         case .screenCleaning:
             Defaults[.showScreenCleaningIcon] = enabled
         case .keyboardCleaning:
@@ -729,6 +762,7 @@ final class HeaderToolbarStore: ObservableObject {
         Defaults[.showColorPickerIcon] = true
         Defaults[.showPerAppVolumeIcon] = true
         Defaults[.showCaffeinateIcon] = true
+        Defaults[.showHyperkeyHeaderIcon] = true
         Defaults[.showScreenCleaningIcon] = false
         Defaults[.showKeyboardCleaningIcon] = false
         Defaults[.showCustomizeToolbarIcon] = true

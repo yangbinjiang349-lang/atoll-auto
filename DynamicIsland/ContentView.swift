@@ -2769,6 +2769,7 @@ struct ContentView: View {
          vm.isTimerPopoverActive ||
          vm.isPerAppVolumePopoverActive ||
          vm.isCaffeinatePopoverActive ||
+         vm.isHyperkeyPopoverActive ||
          vm.isQianchuanPopoverActive ||
          vm.isMediaOutputPopoverActive ||
          vm.isReminderPopoverActive

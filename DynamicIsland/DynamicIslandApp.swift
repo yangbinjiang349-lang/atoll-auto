@@ -48,13 +48,13 @@ struct DynamicNotchApp: App {
     }
 
     var body: some Scene {
-        MenuBarExtra("dynamic.island", systemImage: "mountain.2.fill", isInserted: $showMenuBarIcon) {
+        MenuBarExtra("Easy", systemImage: "mountain.2.fill", isInserted: $showMenuBarIcon) {
             Button("Settings") {
                 SettingsWindowController.shared.showWindow()
             }
             CheckForUpdatesView(updater: updaterController.updater)
             Divider()
-            Button("Restart Atoll") {
+            Button("Restart Easy") {
                 guard let bundleIdentifier = Bundle.main.bundleIdentifier else { return }
 
                 let workspace = NSWorkspace.shared
@@ -349,6 +349,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // the event tap and lock the keyboard.
         KeyboardCleaningManager.shared.stop()
         ScreenCleaningManager.shared.stop()
+        HyperkeyManager.shared.stop()
 
         // Cancel any pending window size updates
         windowSizeUpdateWorkItem?.cancel()
@@ -818,6 +819,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             QianchuanManager.shared.startTimers()
         }
         QianchuanMenuBarController.shared.start()
+        HyperkeyManager.shared.startIfEnabled()
 
         Defaults.publisher(.enableThirdPartyDDCIntegration, options: [])
             .receive(on: DispatchQueue.main)

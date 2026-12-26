@@ -33,11 +33,14 @@ struct DynamicIslandHeader: View {
     @ObservedObject var caffeinateManager = CaffeinateManager.shared
     @ObservedObject private var toolbarStore = HeaderToolbarStore.shared
     @ObservedObject private var qianchuanManager = QianchuanManager.shared
+    @ObservedObject private var hyperkeyManager = HyperkeyManager.shared
+    @ObservedObject private var accessibilityPermission = AccessibilityPermissionStore.shared
     @State private var showClipboardPopover = false
     @State private var showColorPickerPopover = false
     @State private var showTimerPopover = false
     @State private var showPerAppVolumePopover = false
     @State private var showCaffeinatePopover = false
+    @State private var showHyperkeyPopover = false
     @State private var showQianchuanPopover = false
     @Default(.enableTimerFeature) var enableTimerFeature
     @Default(.timerDisplayMode) var timerDisplayMode
@@ -50,6 +53,8 @@ struct DynamicIslandHeader: View {
     @Default(.showScreenCleaningIcon) var showScreenCleaningIcon
     @Default(.showKeyboardCleaningIcon) var showKeyboardCleaningIcon
     @Default(.showQianchuanQuickIcon) private var showQianchuanQuickIcon
+    @Default(.showHyperkeyHeaderIcon) private var showHyperkeyHeaderIcon
+    @Default(.enableHyperkey) private var enableHyperkey
     @Default(.showCustomizeToolbarIcon) private var showCustomizeToolbarIcon
     @Default(.customTrailingHeaderOrder) private var customTrailingHeaderOrder
     @Default(.clipboardDisplayMode) var clipboardDisplayMode
@@ -82,6 +87,7 @@ struct DynamicIslandHeader: View {
         "cup.and.saucer": 14.0,
         "cup.and.saucer.fill": 14.0,
         "chart.line.uptrend.xyaxis": 14.2,
+        "command.square": 14.2,
         "slider.horizontal.3": 14.2
     ]
 
@@ -159,6 +165,9 @@ struct DynamicIslandHeader: View {
                 }
                 Button("千川盯盘设置…") {
                     SettingsWindowController.shared.showWindow(selectingTabRawValue: "qianchuan")
+                }
+                Button("Fn 超级键设置…") {
+                    SettingsWindowController.shared.showWindow(selectingTabRawValue: "hyperkey")
                 }
             }
             .font(.system(.headline, design: .rounded))
@@ -464,6 +473,47 @@ private extension DynamicIslandHeader {
             }
             .buttonStyle(PlainButtonStyle())
             .help("自定义顶部栏（添加 / 删除 / 排序）")
+
+        case .hyperkey:
+            Button(action: {
+                withAnimation(.smooth) {
+                    showHyperkeyPopover.toggle()
+                }
+            }) {
+                Capsule()
+                    .fill(.black)
+                    .frame(width: 30, height: 30)
+                    .overlay {
+                        ZStack(alignment: .topTrailing) {
+                            let iconColor: Color = {
+                                if hyperkeyManager.isHyperHeld { return .cyan }
+                                if !enableHyperkey { return .white.opacity(0.45) }
+                                if !accessibilityPermission.isAuthorized { return .orange }
+                                return .white
+                            }()
+                            headerGlyph("command.square", color: iconColor)
+                            if enableHyperkey && hyperkeyManager.isRunning {
+                                Circle()
+                                    .fill(hyperkeyManager.isHyperHeld ? Color.cyan : Color.green)
+                                    .frame(width: 5, height: 5)
+                                    .offset(x: 1, y: 1)
+                            }
+                        }
+                    }
+            }
+            .buttonStyle(PlainButtonStyle())
+            .help("Fn 超级键（Hyperkey）")
+            .popover(isPresented: $showHyperkeyPopover, arrowEdge: .bottom) {
+                HyperkeyQuickPopover()
+            }
+            .onChange(of: showHyperkeyPopover) { _, isActive in
+                vm.isHyperkeyPopoverActive = isActive
+                if !isActive {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                        vm.shouldRecheckHover.toggle()
+                    }
+                }
+            }
 
         case .settings:
             Button(action: {

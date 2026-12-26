@@ -1823,4 +1823,16 @@ extension Defaults.Keys {
     static let customLeadingTabsOrder = Key<[NotchTabItemID]>("customLeadingTabsOrder", default: HeaderToolbarDefaults.leadingTabs)
     static let customTrailingHeaderOrder = Key<[HeaderTrailingItemID]>("customTrailingHeaderOrder", default: HeaderToolbarDefaults.trailingItems)
     static let didInitializeCustomHeaderLayout = Key<Bool>("didInitializeCustomHeaderLayout", default: false)
+
+    // MARK: - Fn 超级键 (Hyperkey)
+    static let enableHyperkey = Key<Bool>("enableHyperkey", default: true)
+    static let showHyperkeyHeaderIcon = Key<Bool>("showHyperkeyHeaderIcon", default: true)
+    static let hyperkeyTriggerKey = Key<String>("hyperkeyTriggerKey", default: "fn")
+    static let hyperkeyIncludeControl = Key<Bool>("hyperkeyIncludeControl", default: true)
+    static let hyperkeyIncludeOption = Key<Bool>("hyperkeyIncludeOption", default: true)
+    static let hyperkeyIncludeCommand = Key<Bool>("hyperkeyIncludeCommand", default: true)
+    static let hyperkeyIncludeShift = Key<Bool>("hyperkeyIncludeShift", default: true)
+    static let hyperkeyPreserveFunctionKeys = Key<Bool>("hyperkeyPreserveFunctionKeys", default: true)
+    static let hyperkeyQuickTapAction = Key<String>("hyperkeyQuickTapAction", default: "none")
+    static let didAddHyperkeyToToolbar = Key<Bool>("didAddHyperkeyToToolbar", default: false)
 }

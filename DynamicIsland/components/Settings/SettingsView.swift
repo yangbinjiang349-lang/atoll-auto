@@ -49,6 +49,7 @@ private enum SettingsTab: String, CaseIterable, Identifiable {
     case general
     case appearance
     case toolbar
+    case hyperkey
     case liveActivities
     case lockScreen
     case media
@@ -75,7 +76,7 @@ private enum SettingsTab: String, CaseIterable, Identifiable {
     /// Which sidebar group this tab belongs to.
     var group: SettingsTabGroup {
         switch self {
-        case .general, .appearance, .toolbar:                                return .core
+        case .general, .appearance, .toolbar, .hyperkey:                      return .core
         case .media, .liveActivities, .lockScreen, .devices:                 return .mediaAndDisplay
         case .hudAndOSD, .battery, .shortcuts:                               return .system
         case .timer, .calendar, .notes:                                      return .productivity
@@ -92,6 +93,7 @@ private enum SettingsTab: String, CaseIterable, Identifiable {
         case .general: return String(localized: "General")
         case .appearance: return String(localized: "Appearance")
         case .toolbar: return "顶部栏定制"
+        case .hyperkey: return "Fn 超级键"
         case .liveActivities: return String(localized: "Live Activities")
         case .lockScreen: return String(localized: "Lock Screen")
         case .media: return String(localized: "Media")
@@ -120,6 +122,7 @@ private enum SettingsTab: String, CaseIterable, Identifiable {
         case .general: return "gear"
         case .appearance: return "paintpalette"
         case .toolbar: return "rectangle.topthird.inset.filled"
+        case .hyperkey: return "command.square"
         case .liveActivities: return "waveform.path.ecg"
         case .lockScreen: return "lock.laptopcomputer"
         case .media: return "play.laptopcomputer"
@@ -150,6 +153,7 @@ private enum SettingsTab: String, CaseIterable, Identifiable {
         case .general: return .gray
         case .appearance: return .purple
         case .toolbar: return .cyan
+        case .hyperkey: return .orange
         case .liveActivities: return .red
         case .lockScreen: return .indigo
         case .media: return .pink
@@ -1054,6 +1058,10 @@ struct SettingsView: View {
         case .toolbar:
             SettingsForm(tab: .toolbar) {
                 HeaderToolbarSettingsView()
+            }
+        case .hyperkey:
+            SettingsForm(tab: .hyperkey) {
+                HyperkeySettingsPane()
             }
         case .qianchuan:
             SettingsForm(tab: .qianchuan) {
@@ -4374,6 +4382,12 @@ struct About: View {
         VStack {
             Form {
                 Section {
+                    HStack {
+                        Text("App name")
+                        Spacer()
+                        Text("Easy")
+                            .foregroundStyle(.secondary)
+                    }
                     HStack {
                         Text("Release name")
                         Spacer()
@@ -9910,7 +9924,7 @@ struct SettingsPermissionCallout: View {
     let footnote: String?
 
     /// macOS keeps showing a stale entry as enabled after the app's signature changes.
-    static let accessibilityStaleEntryHint = "Already on in System Settings? Remove Atoll from the Accessibility list with the − button, then add it again."
+    static let accessibilityStaleEntryHint = "Already on in System Settings? Remove Easy from the Accessibility list with the − button, then add it again."
 
     init(
         title: String = "Accessibility permission required",

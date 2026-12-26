@@ -81,6 +81,7 @@ class DynamicIslandViewModel: NSObject, ObservableObject {
     @Published var isTimerPopoverActive: Bool = false
     @Published var isPerAppVolumePopoverActive: Bool = false
     @Published var isCaffeinatePopoverActive: Bool = false
+    @Published var isHyperkeyPopoverActive: Bool = false
     @Published var isQianchuanPopoverActive: Bool = false
     @Published var shouldRecheckHover: Bool = false
     @Published var isScrollGestureActive: Bool = false

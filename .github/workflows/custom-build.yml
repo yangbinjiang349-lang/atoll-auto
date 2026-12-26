@@ -1,4 +1,4 @@
-name: Build Atoll Qianchuan Custom
+name: Build Easy Custom
 
 on:
   push:
@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   build-macos:
-    name: Build Atoll (Qianchuan Edition)
+    name: Build Easy (Qianchuan & Hyperkey Edition)
     runs-on: macos-15
     timeout-minutes: 45
 
@@ -72,31 +72,31 @@ jobs:
           echo "=== Release 目录产物 ==="
           ls -la build/DerivedData/Build/Products/Release || true
 
-          if [ -d "build/DerivedData/Build/Products/Release/Atoll.app" ]; then
-            APP_SRC="build/DerivedData/Build/Products/Release/Atoll.app"
+          if [ -d "build/DerivedData/Build/Products/Release/Easy.app" ]; then
+            APP_SRC="build/DerivedData/Build/Products/Release/Easy.app"
           else
             APP_SRC=$(find build/DerivedData/Build/Products/Release -maxdepth 1 -type d -name "*.app" | head -n 1)
           fi
 
           if [ -z "$APP_SRC" ] || [ ! -d "$APP_SRC" ]; then
-            echo "::error::未找到编译生成的 Atoll.app 产物"
+            echo "::error::未找到编译生成的 Easy.app 产物"
             exit 1
           fi
           echo "Found main app: $APP_SRC"
-          APP_DEST="build/dmg_root/Atoll.app"
+          APP_DEST="build/dmg_root/Easy.app"
           rm -rf "$APP_DEST"
           ditto "$APP_SRC" "$APP_DEST"
 
           # 安全校验：确保是主应用而不是子组件（Updater.app 等）
-          if [ ! -f "$APP_DEST/Contents/MacOS/Atoll" ]; then
-            echo "::error::产物中缺少 Contents/MacOS/Atoll，可能抓取了错误的 .app"
+          if [ ! -f "$APP_DEST/Contents/MacOS/Easy" ]; then
+            echo "::error::产物中缺少 Contents/MacOS/Easy，可能抓取了错误的 .app"
             ls -la "$APP_DEST/Contents/MacOS" || true
             exit 1
           fi
           APP_MB=$(du -sm "$APP_DEST" | awk '{print $1}')
-          echo "Atoll.app size: ${APP_MB} MB"
+          echo "Easy.app size: ${APP_MB} MB"
           if [ "$APP_MB" -lt 5 ]; then
-            echo "::error::Atoll.app 体积异常偏小 (${APP_MB} MB < 5 MB)，中止打包"
+            echo "::error::Easy.app 体积异常偏小 (${APP_MB} MB < 5 MB)，中止打包"
             exit 1
           fi
 
@@ -105,15 +105,15 @@ jobs:
           codesign --verify --deep --strict "$APP_DEST" || true
 
           # 打包 ZIP
-          ditto -c -k --sequesterRsrc --keepParent "$APP_DEST" "build/artifacts/Atoll-Qianchuan-macOS.zip"
+          ditto -c -k --sequesterRsrc --keepParent "$APP_DEST" "build/artifacts/Easy-macOS.zip"
 
           # 打包带 /Applications 软链接的 DMG
           ln -sf /Applications build/dmg_root/Applications
           hdiutil create \
-            -volname "Atoll 千川定制版" \
+            -volname "Easy" \
             -srcfolder build/dmg_root \
             -ov -format UDZO \
-            "build/artifacts/Atoll-Qianchuan-macOS.dmg"
+            "build/artifacts/Easy-macOS.dmg"
 
           ls -lh build/artifacts/
 
