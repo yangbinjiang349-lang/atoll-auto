@@ -1818,6 +1818,7 @@ extension Defaults.Keys {
     // MARK: - 千川实时盯盘与顶部栏自定义布局
     static let enableQianchuanFeature = Key<Bool>("enableQianchuanFeature", default: true)
     static let showQianchuanQuickIcon = Key<Bool>("showQianchuanQuickIcon", default: false)
+    static let showQianchuanMenuBarItem = Key<Bool>("showQianchuanMenuBarItem", default: true)
     static let showCustomizeToolbarIcon = Key<Bool>("showCustomizeToolbarIcon", default: true)
     static let customLeadingTabsOrder = Key<[NotchTabItemID]>("customLeadingTabsOrder", default: HeaderToolbarDefaults.leadingTabs)
     static let customTrailingHeaderOrder = Key<[HeaderTrailingItemID]>("customTrailingHeaderOrder", default: HeaderToolbarDefaults.trailingItems)

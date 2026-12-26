@@ -18,12 +18,31 @@ final class QianchuanManager: ObservableObject {
     @Published var summary: QianchuanSummaryResponse?
     @Published var isLoading: Bool = false
     @Published var isPulling: Bool = false
-    @Published var errorMessage: String?
+    @Published var errorMessage: String? {
+        didSet {
+            if (oldValue == nil) != (errorMessage == nil) {
+                notifyLayoutChanged()
+            }
+        }
+    }
     @Published var lastSyncText: String = "尚未同步"
     @Published var statusHint: String?
-    @Published var isInlineSettingsOpen: Bool = false
+    @Published var isInlineSettingsOpen: Bool = false {
+        didSet {
+            if oldValue != isInlineSettingsOpen {
+                notifyLayoutChanged()
+            }
+        }
+    }
     @Published var hoveredAccountKey: String? = nil
-    @Published var activeAlert: QianchuanDropAlertEvent? = nil
+    @Published var activeAlert: QianchuanDropAlertEvent? = nil {
+        didSet {
+            if (oldValue == nil) != (activeAlert == nil) {
+                notifyLayoutChanged()
+            }
+        }
+    }
+    @Published private(set) var layoutVersion: Int = 0
 
     // 设置表单草稿
     @Published var draftBaseUrl: String = ""
@@ -39,10 +58,14 @@ final class QianchuanManager: ObservableObject {
     @Published var draftFeedbackOk: Bool = false
     @Published var draftFeedbackText: String? = nil
 
+    private var rotateIndex: Int = 0
     private var refreshTimer: Timer?
+    private var rotateTimer: Timer?
     private var acknowledgedAlertIds: Set<String> = []
     private let alertBanner = QianchuanAlertBannerController()
     private var isStarted = false
+
+    var onMenuBarUpdate: (() -> Void)?
 
     private init() {
         self.config = QianchuanConfigStore.load()
@@ -99,29 +122,66 @@ final class QianchuanManager: ObservableObject {
         return visibleItems.first(where: { $0.key == config.pinnedAccountKey })
     }
 
+    var currentDisplayItem: QianchuanItem? {
+        let list = visibleItems
+        guard !list.isEmpty else { return nil }
+        if !config.pinnedAccountKey.isEmpty,
+           let pinned = list.first(where: { $0.key == config.pinnedAccountKey }) {
+            return pinned
+        }
+        return list[rotateIndex % list.count]
+    }
+
+    func notifyLayoutChanged() {
+        layoutVersion &+= 1
+    }
+
     func startTimers() {
         isStarted = true
         restartRefreshTimer()
+        restartRotateTimer()
         if hasToken && summary == nil && !isLoading {
             fetchSummary()
+        } else {
+            onMenuBarUpdate?()
         }
     }
 
     func stopTimers() {
         isStarted = false
         refreshTimer?.invalidate()
+        rotateTimer?.invalidate()
         refreshTimer = nil
+        rotateTimer = nil
         alertBanner.hide()
     }
 
     func restartRefreshTimer() {
         refreshTimer?.invalidate()
-        guard Defaults[.enableQianchuanFeature] || Defaults[.showQianchuanQuickIcon] else { return }
+        guard Defaults[.enableQianchuanFeature] || Defaults[.showQianchuanQuickIcon] || Defaults[.showQianchuanMenuBarItem] else { return }
         let interval = max(60, TimeInterval(config.refreshIntervalSec))
         refreshTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in
                 guard let self, self.isStarted, self.hasToken else { return }
                 self.fetchSummary()
+            }
+        }
+    }
+
+    func restartRotateTimer() {
+        rotateTimer?.invalidate()
+        rotateTimer = nil
+        guard config.rotateIntervalSec > 0 && config.pinnedAccountKey.isEmpty else { return }
+        rotateTimer = Timer.scheduledTimer(withTimeInterval: TimeInterval(config.rotateIntervalSec), repeats: true) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                if AppDelegate.shared?.viewModels.values.contains(where: { $0.notchState == .open }) == true {
+                    return
+                }
+                let count = self.visibleItems.count
+                guard count > 1 else { return }
+                self.rotateIndex = (self.rotateIndex + 1) % count
+                self.onMenuBarUpdate?()
             }
         }
     }
@@ -185,14 +245,21 @@ final class QianchuanManager: ObservableObject {
                         self.summary = decoded
                         self.errorMessage = nil
                         self.lastSyncText = "\(QianchuanFmt.nowHHMM()) 已同步"
+                        if self.rotateIndex >= self.visibleItems.count {
+                            self.rotateIndex = 0
+                        }
                         self.evaluateDropAlerts()
+                        self.notifyLayoutChanged()
+                        self.onMenuBarUpdate?()
                         completion?(true, nil)
                     } else {
                         self.errorMessage = decoded.message ?? "读取失败"
+                        self.onMenuBarUpdate?()
                         completion?(false, self.errorMessage)
                     }
                 } catch {
                     self.errorMessage = "数据解析失败"
+                    self.onMenuBarUpdate?()
                     completion?(false, self.errorMessage)
                 }
             }
@@ -232,7 +299,12 @@ final class QianchuanManager: ObservableObject {
                 if let sum = res.summary, sum.ok {
                     self.summary = sum
                     self.lastSyncText = "\(QianchuanFmt.nowHHMM()) 已更新"
+                    if self.rotateIndex >= self.visibleItems.count {
+                        self.rotateIndex = 0
+                    }
                     self.evaluateDropAlerts()
+                    self.notifyLayoutChanged()
+                    self.onMenuBarUpdate?()
                 }
                 if res.throttled == true {
                     self.statusHint = "刚采过，请 \(res.waitSec ?? 30) 秒后再试"
@@ -298,6 +370,7 @@ final class QianchuanManager: ObservableObject {
                 )
                 activeAlert = ev
                 alertBanner.show(event: ev, playSound: config.dropAlertSound)
+                onMenuBarUpdate?()
                 DynamicIslandViewCoordinator.shared.toggleSneakPeek(
                     status: true,
                     type: .reminder,
@@ -320,6 +393,7 @@ final class QianchuanManager: ObservableObject {
             activeAlert = nil
         }
         alertBanner.hide()
+        onMenuBarUpdate?()
     }
 
     func triggerTestAlert() {
@@ -365,6 +439,8 @@ final class QianchuanManager: ObservableObject {
             statusHint = "已置顶该账户"
         }
         QianchuanConfigStore.save(config)
+        restartRotateTimer()
+        onMenuBarUpdate?()
         clearHintLater()
     }
 
@@ -424,7 +500,11 @@ final class QianchuanManager: ObservableObject {
         config.dropRoiThreshold = draftDropRoiThreshold
         QianchuanConfigStore.save(config)
 
+        rotateIndex = 0
         restartRefreshTimer()
+        restartRotateTimer()
+        notifyLayoutChanged()
+        onMenuBarUpdate?()
         draftTesting = true
         draftFeedbackText = nil
 

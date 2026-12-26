@@ -14,6 +14,7 @@ import SwiftUI
 struct NotchQianchuanView: View {
     @ObservedObject private var manager = QianchuanManager.shared
     @EnvironmentObject private var vm: DynamicIslandViewModel
+    @Default(.showQianchuanMenuBarItem) private var showQianchuanMenuBarItem
 
     private let columns = [
         GridItem(.flexible(), spacing: 8, alignment: .top),
@@ -30,7 +31,7 @@ struct NotchQianchuanView: View {
                 dashboardBody
             }
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, 14)
         .padding(.top, 4)
         .padding(.bottom, 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -46,7 +47,7 @@ struct NotchQianchuanView: View {
     }
 
     private var headerBar: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 7) {
             Circle()
                 .fill(manager.activeAlert != nil || manager.errorMessage != nil ? QianchuanPalette.rose : QianchuanPalette.green)
                 .frame(width: 7.5, height: 7.5)
@@ -55,37 +56,25 @@ struct NotchQianchuanView: View {
             Text("千川实时盯盘")
                 .font(.system(size: 12.5, weight: .semibold))
                 .foregroundColor(.white)
+                .fixedSize()
 
             Text(manager.statusHint ?? manager.lastSyncText)
                 .font(.system(size: 10.5))
                 .foregroundColor(manager.statusHint != nil ? QianchuanPalette.cyan : .white.opacity(0.55))
                 .lineLimit(1)
 
-            if let tots = manager.visibleTotals, !manager.isInlineSettingsOpen {
-                HStack(spacing: 5) {
-                    Text(tots.modeLabel)
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundColor(tots.modeLabel == "今日累计" ? QianchuanPalette.green : .white.opacity(0.75))
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 1.5)
-                        .background(Color.white.opacity(0.08))
-                        .cornerRadius(4)
-
-                    Text("耗 \(QianchuanFmt.moneyCompact(tots.spend))")
-                        .foregroundColor(.white.opacity(0.88))
-                    Text("·").foregroundColor(.white.opacity(0.32))
-                    Text("成 \(QianchuanFmt.moneyCompact(tots.gmv))")
-                        .foregroundColor(QianchuanPalette.cyan)
-                    Text("·").foregroundColor(.white.opacity(0.32))
-                    Text("ROI \(QianchuanFmt.roi(tots.roi))")
-                        .fontWeight(.semibold)
-                        .foregroundColor((tots.roi ?? 0) >= 2.0 ? QianchuanPalette.green : QianchuanPalette.amber)
-                }
-                .font(.system(size: 10.5).monospacedDigit())
-                .lineLimit(1)
+            if let label = manager.visibleTotals?.modeLabel, !manager.isInlineSettingsOpen {
+                Text(label)
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundColor(label == "今日累计" ? QianchuanPalette.green : .white.opacity(0.75))
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(Color.white.opacity(0.08))
+                    .cornerRadius(5)
+                    .fixedSize()
             }
 
-            Spacer(minLength: 4)
+            Spacer(minLength: 6)
 
             if !manager.isInlineSettingsOpen {
                 Button(action: { manager.pullNow() }) {
@@ -95,13 +84,14 @@ struct NotchQianchuanView: View {
                         Text(manager.isPulling ? "采样中" : "采一轮")
                             .font(.system(size: 10.5, weight: .medium))
                     }
-                    .foregroundColor(.white.opacity(0.9))
-                    .padding(.horizontal, 7)
+                    .foregroundColor(.white.opacity(0.92))
+                    .padding(.horizontal, 8)
                     .padding(.vertical, 3.5)
-                    .background(Color.white.opacity(0.09))
+                    .background(Color.white.opacity(0.10))
                     .cornerRadius(6)
                 }
                 .buttonStyle(.plain)
+                .fixedSize()
                 .disabled(manager.isPulling || !manager.hasToken)
 
                 Button(action: { manager.openWorkbench() }) {
@@ -112,23 +102,25 @@ struct NotchQianchuanView: View {
                     }
                     .font(.system(size: 10.5, weight: .semibold))
                     .foregroundColor(QianchuanPalette.cyan)
-                    .padding(.horizontal, 7)
+                    .padding(.horizontal, 8)
                     .padding(.vertical, 3.5)
                     .background(QianchuanPalette.cyan.opacity(0.14))
                     .cornerRadius(6)
                 }
                 .buttonStyle(.plain)
+                .fixedSize()
             }
 
             Button(action: { manager.fetchSummary() }) {
                 Image(systemName: "arrow.clockwise")
                     .font(.system(size: 11, weight: .medium))
                     .foregroundColor(.white.opacity(0.85))
-                    .frame(width: 22, height: 22)
+                    .frame(width: 24, height: 22)
                     .background(Color.white.opacity(0.08))
                     .cornerRadius(6)
             }
             .buttonStyle(.plain)
+            .fixedSize()
             .help("立即刷新数据")
             .disabled(manager.isLoading)
 
@@ -143,13 +135,15 @@ struct NotchQianchuanView: View {
                 Image(systemName: manager.isInlineSettingsOpen ? "xmark" : "gearshape")
                     .font(.system(size: 11, weight: .medium))
                     .foregroundColor(manager.isInlineSettingsOpen ? QianchuanPalette.cyan : .white.opacity(0.85))
-                    .frame(width: 22, height: 22)
+                    .frame(width: 24, height: 22)
                     .background(Color.white.opacity(0.08))
                     .cornerRadius(6)
             }
             .buttonStyle(.plain)
+            .fixedSize()
             .help(manager.isInlineSettingsOpen ? "返回看板" : "千川盯盘设置")
         }
+        .padding(.trailing, 2)
     }
 
     private var dashboardBody: some View {
@@ -229,8 +223,17 @@ struct NotchQianchuanView: View {
                         .foregroundColor(.white.opacity(0.55))
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if manager.visibleItems.count == 1, let single = manager.visibleItems.first {
+                // 单户：全宽舒展卡片，不浪费右侧空白
+                QianchuanSingleAccountCard(
+                    manager: manager,
+                    item: single,
+                    isPinned: manager.config.pinnedAccountKey == single.key,
+                    onPin: { manager.togglePin(single.key) },
+                    onOpen: { manager.openWorkbench(single.openUrl ?? "") }
+                )
             } else {
-                ScrollView(.vertical, showsIndicators: true) {
+                ScrollView(.vertical, showsIndicators: manager.visibleItems.count > 6) {
                     LazyVGrid(columns: columns, spacing: 8) {
                         ForEach(manager.visibleItems) { item in
                             QianchuanAccountCard(
@@ -244,6 +247,32 @@ struct NotchQianchuanView: View {
                     }
                     .padding(.vertical, 1)
                     .padding(.trailing, 2)
+                }
+
+                if let tots = manager.visibleTotals {
+                    HStack(spacing: 8) {
+                        Text("\(tots.modeLabel)合计")
+                            .foregroundColor(.white.opacity(0.58))
+                        if manager.visibleItems.count < manager.allItems.count {
+                            Text("(\(manager.visibleItems.count)/\(manager.allItems.count)户)")
+                                .foregroundColor(QianchuanPalette.cyan.opacity(0.85))
+                        }
+                        Text("消耗 \(QianchuanFmt.moneyCompact(tots.spend))")
+                            .foregroundColor(.white.opacity(0.92))
+                        Text("·").foregroundColor(.white.opacity(0.32))
+                        Text("成交 \(QianchuanFmt.moneyCompact(tots.gmv))")
+                            .foregroundColor(QianchuanPalette.cyan)
+                        Spacer()
+                        Text("综合 ROI \(QianchuanFmt.roi(tots.roi))")
+                            .fontWeight(.bold)
+                            .foregroundColor((tots.roi ?? 0) >= 2.0 ? QianchuanPalette.green : QianchuanPalette.amber)
+                    }
+                    .font(.system(size: 11.5).monospacedDigit())
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(Color.white.opacity(0.05))
+                    .overlay(RoundedRectangle(cornerRadius: 7).stroke(Color.white.opacity(0.08), lineWidth: 1))
+                    .cornerRadius(7)
                 }
             }
         }
@@ -274,7 +303,10 @@ struct NotchQianchuanView: View {
                     }
 
                     HStack(spacing: 10) {
-                        Toggle("15m 下滑红闪告警", isOn: $manager.draftDropAlertEnabled)
+                        Toggle("菜单栏常驻", isOn: $showQianchuanMenuBarItem)
+                            .font(.system(size: 11))
+                            .foregroundColor(.white.opacity(0.88))
+                        Toggle("15m下滑弹窗", isOn: $manager.draftDropAlertEnabled)
                             .font(.system(size: 11))
                             .foregroundColor(.white.opacity(0.88))
                         Toggle("提示音", isOn: $manager.draftDropAlertSound)
@@ -282,15 +314,23 @@ struct NotchQianchuanView: View {
                             .foregroundColor(.white.opacity(0.88))
                             .disabled(!manager.draftDropAlertEnabled)
                         Spacer()
-                        Picker("刷新", selection: $manager.draftRefreshSec) {
-                            Text("1分钟").tag(60)
-                            Text("3分钟").tag(180)
-                            Text("5分钟").tag(300)
-                            Text("15分钟").tag(900)
+                        Picker("轮播", selection: $manager.draftRotateSec) {
+                            Text("关").tag(0)
+                            Text("5s").tag(5)
+                            Text("8s").tag(8)
+                            Text("15s").tag(15)
                         }
-                        .frame(width: 120)
+                        .frame(width: 96)
                         .font(.system(size: 11))
-                        Button("试看提醒") {
+                        Picker("刷新", selection: $manager.draftRefreshSec) {
+                            Text("1分").tag(60)
+                            Text("3分").tag(180)
+                            Text("5分").tag(300)
+                            Text("15分").tag(900)
+                        }
+                        .frame(width: 96)
+                        .font(.system(size: 11))
+                        Button("试看") {
                             manager.triggerTestAlert()
                         }
                         .font(.system(size: 10.5, weight: .semibold))
@@ -396,6 +436,171 @@ struct NotchQianchuanView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+struct QianchuanSingleAccountCard: View {
+    @ObservedObject var manager: QianchuanManager
+    let item: QianchuanItem
+    let isPinned: Bool
+    let onPin: () -> Void
+    let onOpen: () -> Void
+
+    private var isHovered: Bool {
+        manager.hoveredAccountKey == item.key
+    }
+
+    private var dotColor: Color {
+        QianchuanPalette.color(for: item.status)
+    }
+
+    private var modeText: String {
+        switch item.mode {
+        case "live": return "直播中"
+        case "today_cached": return "今日已播"
+        case "yesterday": return "昨日收盘"
+        default: return "暂无数据"
+        }
+    }
+
+    private var modeColor: Color {
+        switch item.mode {
+        case "live": return QianchuanPalette.green
+        case "today_cached": return QianchuanPalette.cyan
+        case "yesterday": return .white.opacity(0.65)
+        default: return .white.opacity(0.42)
+        }
+    }
+
+    private var pulseInfo: (text: String, color: Color)? {
+        if let w = item.win15Spend, w > 0 {
+            if let p = item.delta15SpendPct {
+                let arrow = p >= 0 ? "▲" : "▼"
+                let col = p >= 0 ? QianchuanPalette.green : QianchuanPalette.rose
+                return ("15m +\(QianchuanFmt.moneyCompact(w)) \(arrow)\(Int(abs(round(p))))%", col)
+            }
+            return ("15m +\(QianchuanFmt.moneyCompact(w))", QianchuanPalette.cyan)
+        }
+        return nil
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Circle()
+                    .fill(dotColor)
+                    .frame(width: 8, height: 8)
+                Text(item.label)
+                    .font(.system(size: 13.5, weight: .semibold))
+                    .foregroundColor(.white)
+                    .lineLimit(1)
+                Text(modeText)
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundColor(modeColor)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(modeColor.opacity(0.14))
+                    .cornerRadius(5)
+                if let pulse = pulseInfo {
+                    Text(pulse.text)
+                        .font(.system(size: 10.5, weight: .medium).monospacedDigit())
+                        .foregroundColor(pulse.color)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2)
+                        .background(pulse.color.opacity(0.14))
+                        .overlay(RoundedRectangle(cornerRadius: 5).stroke(pulse.color.opacity(0.28), lineWidth: 0.8))
+                        .cornerRadius(5)
+                }
+                Spacer(minLength: 6)
+                Button(action: onPin) {
+                    Image(systemName: isPinned ? "pin.fill" : "pin")
+                        .font(.system(size: 11))
+                        .foregroundColor(isPinned ? QianchuanPalette.cyan : .white.opacity(0.45))
+                }
+                .buttonStyle(.plain)
+                .help(isPinned ? "取消固定" : "固定到顶部菜单栏")
+            }
+
+            HStack(alignment: .center, spacing: 22) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("消耗")
+                        .font(.system(size: 10))
+                        .foregroundColor(.white.opacity(0.55))
+                    Text(QianchuanFmt.moneyCompact(item.spend))
+                        .font(.system(size: 15, weight: .semibold).monospacedDigit())
+                        .foregroundColor(.white)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("成交 GMV")
+                        .font(.system(size: 10))
+                        .foregroundColor(.white.opacity(0.55))
+                    Text(QianchuanFmt.moneyCompact(item.gmv))
+                        .font(.system(size: 15, weight: .semibold).monospacedDigit())
+                        .foregroundColor(QianchuanPalette.cyan)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("账户余额")
+                        .font(.system(size: 10))
+                        .foregroundColor(.white.opacity(0.55))
+                    if item.isShareWallet {
+                        Text("共享钱包")
+                            .font(.system(size: 13.5, weight: .medium))
+                            .foregroundColor(.white.opacity(0.75))
+                    } else if let bal = item.balance {
+                        HStack(spacing: 4) {
+                            Text(QianchuanFmt.moneyFull(bal))
+                                .font(.system(size: 14, weight: .medium).monospacedDigit())
+                                .foregroundColor(item.balanceAlert ? QianchuanPalette.rose : .white.opacity(0.88))
+                            if item.balanceAlert {
+                                Text("偏低")
+                                    .font(.system(size: 9.5, weight: .semibold))
+                                    .foregroundColor(QianchuanPalette.rose)
+                                    .padding(.horizontal, 4)
+                                    .padding(.vertical, 1)
+                                    .background(QianchuanPalette.rose.opacity(0.18))
+                                    .cornerRadius(4)
+                            }
+                        }
+                    } else {
+                        Text("—")
+                            .font(.system(size: 14))
+                            .foregroundColor(.white.opacity(0.45))
+                    }
+                }
+                Spacer(minLength: 8)
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text("ROI")
+                        .font(.system(size: 10))
+                        .foregroundColor(.white.opacity(0.55))
+                    Text(QianchuanFmt.roi(item.roi))
+                        .font(.system(size: 20, weight: .bold).monospacedDigit())
+                        .foregroundColor(dotColor)
+                }
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text("目标 \(QianchuanFmt.roi(item.targetRoi))")
+                    Text("保本 \(QianchuanFmt.roi(item.breakevenRoi))")
+                }
+                .font(.system(size: 10.5).monospacedDigit())
+                .foregroundColor(.white.opacity(0.52))
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 11)
+        .background(Color.white.opacity(isHovered ? 0.11 : 0.06))
+        .overlay(
+            RoundedRectangle(cornerRadius: 11)
+                .stroke(isPinned ? QianchuanPalette.cyan.opacity(0.55) : Color.white.opacity(isHovered ? 0.22 : 0.10), lineWidth: 1)
+        )
+        .cornerRadius(11)
+        .contentShape(Rectangle())
+        .onHover { inside in
+            if inside {
+                manager.hoveredAccountKey = item.key
+            } else if manager.hoveredAccountKey == item.key {
+                manager.hoveredAccountKey = nil
+            }
+        }
+        .onTapGesture { onOpen() }
     }
 }
 
@@ -644,10 +849,12 @@ struct QianchuanSettingsPane: View {
     @ObservedObject private var manager = QianchuanManager.shared
     @Default(.enableQianchuanFeature) private var enableQianchuanFeature
     @Default(.showQianchuanQuickIcon) private var showQianchuanQuickIcon
+    @Default(.showQianchuanMenuBarItem) private var showQianchuanMenuBarItem
 
     var body: some View {
         Form {
             Section("显示与集成") {
+                Toggle("在系统顶部菜单栏常驻显示千川数据", isOn: $showQianchuanMenuBarItem)
                 Toggle("在左侧标签栏启用「千川实时盯盘」", isOn: $enableQianchuanFeature)
                     .onChange(of: enableQianchuanFeature) { _, enabled in
                         if enabled {
@@ -677,6 +884,12 @@ struct QianchuanSettingsPane: View {
                     Text("3 分钟").tag(180)
                     Text("5 分钟").tag(300)
                     Text("15 分钟").tag(900)
+                }
+                Picker("菜单栏多户轮播", selection: $manager.draftRotateSec) {
+                    Text("关闭轮播").tag(0)
+                    Text("每 5 秒").tag(5)
+                    Text("每 8 秒").tag(8)
+                    Text("每 15 秒").tag(15)
                 }
             }
 

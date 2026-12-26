@@ -90,7 +90,7 @@ func notchTabContentSize(
             size.height = max(size.height, Defaults[.calendarViewMode].notchHeight)
         }
     case .qianchuan:
-        size.height = max(size.height, QianchuanManager.shared.isInlineSettingsOpen ? 340 : 290)
+        size.height = QianchuanTabLayout.tabHeight(closedNotchHeight: closedNotchHeight)
     case .shelf, .stats, .colorPicker, .llmUsage:
         // The usage tab was given its own height once and had it taken back
         // again upstream (5d4233f, "keep the usage tab at the normal tab
@@ -126,6 +126,45 @@ func notchTabContentSize(
         isStatsTabActive: view == .stats,
         secondRowProgress: statsSecondRowProgress
     )
+}
+
+@MainActor
+enum QianchuanTabLayout {
+    static func headerHeight(closedNotchHeight: CGFloat) -> CGFloat {
+        max(24, closedNotchHeight)
+    }
+
+    static func tabHeight(closedNotchHeight: CGFloat) -> CGFloat {
+        let manager = QianchuanManager.shared
+        let header = headerHeight(closedNotchHeight: closedNotchHeight)
+        let screenHeight = NSScreen.main?.visibleFrame.height ?? 850
+        let maxHeight = max(340, min(screenHeight * 0.56, 460))
+
+        if manager.isInlineSettingsOpen {
+            return min(max(336, header + 300), maxHeight)
+        }
+
+        let count = manager.visibleItems.count
+        let alertExtra: CGFloat = manager.activeAlert != nil ? 38 : 0
+        let errExtra: CGFloat = manager.errorMessage != nil ? 34 : 0
+        let chromeHeight: CGFloat = 58
+
+        let contentHeight: CGFloat
+        if count == 0 {
+            contentHeight = 86
+        } else if count == 1 {
+            // 单户：单列全宽舒展卡片，紧贴内容不留大片黑底
+            contentHeight = 96
+        } else {
+            let rows = Int(ceil(Double(count) / 2.0))
+            let visibleRows = min(rows, 3)
+            let cardsHeight = CGFloat(visibleRows) * 90 + CGFloat(max(0, visibleRows - 1)) * 8
+            let totalsFooterHeight: CGFloat = 30
+            contentHeight = cardsHeight + totalsFooterHeight
+        }
+
+        return min(header + chromeHeight + contentHeight + alertExtra + errExtra, maxHeight)
+    }
 }
 
 /// The timer tab's height, shared by ``notchTabContentSize`` and

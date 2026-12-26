@@ -766,9 +766,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         // 初始化顶部栏自定义布局（迁移现有功能开关并默认纳入千川盯盘与定制入口）
         HeaderToolbarStore.shared.migrateIfNeeded()
-        if Defaults[.enableQianchuanFeature] || Defaults[.showQianchuanQuickIcon] {
+        if Defaults[.enableQianchuanFeature] || Defaults[.showQianchuanQuickIcon] || Defaults[.showQianchuanMenuBarItem] {
             QianchuanManager.shared.startTimers()
         }
+        QianchuanMenuBarController.shared.start()
 
         Defaults.publisher(.enableThirdPartyDDCIntegration, options: [])
             .receive(on: DispatchQueue.main)
@@ -886,6 +887,16 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             .removeDuplicates()
             .sink { [weak self] _ in
                 self?.updateWindowSizeIfNeeded()
+            }
+            .store(in: &cancellables)
+
+        QianchuanManager.shared.$layoutVersion
+            .removeDuplicates()
+            .sink { [weak self] _ in
+                DispatchQueue.main.async {
+                    guard self?.coordinator.currentView == .qianchuan else { return }
+                    self?.updateWindowSizeForTabSwitch()
+                }
             }
             .store(in: &cancellables)
 

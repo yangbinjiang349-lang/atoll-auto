@@ -142,6 +142,15 @@ enum QianchuanPalette {
         default: return muted
         }
     }
+
+    static func nsColor(for status: String) -> NSColor {
+        switch status {
+        case "good": return NSColor(red: 0.20, green: 0.96, blue: 0.62, alpha: 1.0)
+        case "warn": return NSColor(red: 0.98, green: 0.75, blue: 0.14, alpha: 1.0)
+        case "bad": return NSColor(red: 1.00, green: 0.28, blue: 0.46, alpha: 1.0)
+        default: return NSColor(white: 0.62, alpha: 1.0)
+        }
+    }
 }
 
 enum QianchuanFmt {
