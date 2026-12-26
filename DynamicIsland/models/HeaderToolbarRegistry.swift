@@ -319,41 +319,45 @@ final class HeaderToolbarStore: ObservableObject {
             .store(in: &cancellables)
 
         // 监听底层功能开关变化，确保设置页其他地方切换功能时视图同步刷新
-        Publishers.MergeMany(
-            Defaults.publisher(.enableQianchuanFeature, options: []).map { _ in () }.eraseToAnyPublisher(),
-            Defaults.publisher(.showQianchuanQuickIcon, options: []).map { _ in () }.eraseToAnyPublisher(),
-            Defaults.publisher(.showCustomizeToolbarIcon, options: []).map { _ in () }.eraseToAnyPublisher(),
-            Defaults.publisher(.showStandardMediaControls, options: []).map { _ in () }.eraseToAnyPublisher(),
-            Defaults.publisher(.showCalendar, options: []).map { _ in () }.eraseToAnyPublisher(),
-            Defaults.publisher(.showMirror, options: []).map { _ in () }.eraseToAnyPublisher(),
-            Defaults.publisher(.dynamicShelf, options: []).map { _ in () }.eraseToAnyPublisher(),
-            Defaults.publisher(.enableTimerFeature, options: []).map { _ in () }.eraseToAnyPublisher(),
-            Defaults.publisher(.timerDisplayMode, options: []).map { _ in () }.eraseToAnyPublisher(),
-            Defaults.publisher(.enableStatsFeature, options: []).map { _ in () }.eraseToAnyPublisher(),
-            Defaults.publisher(.enableLLMUsageFeature, options: []).map { _ in () }.eraseToAnyPublisher(),
-            Defaults.publisher(.enableNotes, options: []).map { _ in () }.eraseToAnyPublisher(),
-            Defaults.publisher(.enableClipboardManager, options: []).map { _ in () }.eraseToAnyPublisher(),
-            Defaults.publisher(.clipboardDisplayMode, options: []).map { _ in () }.eraseToAnyPublisher(),
-            Defaults.publisher(.enableTerminalFeature, options: []).map { _ in () }.eraseToAnyPublisher(),
-            Defaults.publisher(.showClipboardIcon, options: []).map { _ in () }.eraseToAnyPublisher(),
-            Defaults.publisher(.showColorPickerIcon, options: []).map { _ in () }.eraseToAnyPublisher(),
-            Defaults.publisher(.enableColorPickerFeature, options: []).map { _ in () }.eraseToAnyPublisher(),
-            Defaults.publisher(.enablePerAppVolume, options: []).map { _ in () }.eraseToAnyPublisher(),
-            Defaults.publisher(.showPerAppVolumeIcon, options: []).map { _ in () }.eraseToAnyPublisher(),
-            Defaults.publisher(.enableCaffeinate, options: []).map { _ in () }.eraseToAnyPublisher(),
-            Defaults.publisher(.showCaffeinateIcon, options: []).map { _ in () }.eraseToAnyPublisher(),
-            Defaults.publisher(.showScreenCleaningIcon, options: []).map { _ in () }.eraseToAnyPublisher(),
-            Defaults.publisher(.showKeyboardCleaningIcon, options: []).map { _ in () }.eraseToAnyPublisher(),
-            Defaults.publisher(.settingsIconInNotch, options: []).map { _ in () }.eraseToAnyPublisher(),
-            Defaults.publisher(.showRecordingIndicator, options: []).map { _ in () }.eraseToAnyPublisher(),
-            Defaults.publisher(.showDoNotDisturbIndicator, options: []).map { _ in () }.eraseToAnyPublisher(),
-            Defaults.publisher(.showBatteryIndicator, options: []).map { _ in () }.eraseToAnyPublisher()
-        )
-        .debounce(for: .milliseconds(60), scheduler: DispatchQueue.main)
-        .sink { [weak self] _ in
-            self?.objectWillChange.send()
+        func voidPublisher<T: Defaults.Serializable>(_ key: Defaults.Key<T>) -> AnyPublisher<Void, Never> {
+            Defaults.publisher(key, options: []).map { _ in () }.eraseToAnyPublisher()
         }
-        .store(in: &cancellables)
+        var publishers: [AnyPublisher<Void, Never>] = []
+        publishers.append(voidPublisher(.enableQianchuanFeature))
+        publishers.append(voidPublisher(.showQianchuanQuickIcon))
+        publishers.append(voidPublisher(.showCustomizeToolbarIcon))
+        publishers.append(voidPublisher(.showStandardMediaControls))
+        publishers.append(voidPublisher(.showCalendar))
+        publishers.append(voidPublisher(.showMirror))
+        publishers.append(voidPublisher(.dynamicShelf))
+        publishers.append(voidPublisher(.enableTimerFeature))
+        publishers.append(voidPublisher(.timerDisplayMode))
+        publishers.append(voidPublisher(.enableStatsFeature))
+        publishers.append(voidPublisher(.enableLLMUsageFeature))
+        publishers.append(voidPublisher(.enableNotes))
+        publishers.append(voidPublisher(.enableClipboardManager))
+        publishers.append(voidPublisher(.clipboardDisplayMode))
+        publishers.append(voidPublisher(.enableTerminalFeature))
+        publishers.append(voidPublisher(.showClipboardIcon))
+        publishers.append(voidPublisher(.showColorPickerIcon))
+        publishers.append(voidPublisher(.enableColorPickerFeature))
+        publishers.append(voidPublisher(.enablePerAppVolume))
+        publishers.append(voidPublisher(.showPerAppVolumeIcon))
+        publishers.append(voidPublisher(.enableCaffeinate))
+        publishers.append(voidPublisher(.showCaffeinateIcon))
+        publishers.append(voidPublisher(.showScreenCleaningIcon))
+        publishers.append(voidPublisher(.showKeyboardCleaningIcon))
+        publishers.append(voidPublisher(.settingsIconInNotch))
+        publishers.append(voidPublisher(.showRecordingIndicator))
+        publishers.append(voidPublisher(.showDoNotDisturbIndicator))
+        publishers.append(voidPublisher(.showBatteryIndicator))
+
+        Publishers.MergeMany(publishers)
+            .debounce(for: .milliseconds(60), scheduler: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.objectWillChange.send()
+            }
+            .store(in: &cancellables)
     }
 
     // MARK: - 首次启动迁移

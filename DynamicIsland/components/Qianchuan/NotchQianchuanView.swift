@@ -16,8 +16,8 @@ struct NotchQianchuanView: View {
     @EnvironmentObject private var vm: DynamicIslandViewModel
 
     private let columns = [
-        GridItem(.flexible(spacing: 8), alignment: .top),
-        GridItem(.flexible(spacing: 8), alignment: .top)
+        GridItem(.flexible(), spacing: 8, alignment: .top),
+        GridItem(.flexible(), spacing: 8, alignment: .top)
     ]
 
     var body: some View {

@@ -301,30 +301,34 @@ class DynamicIslandViewCoordinator: ObservableObject {
         handleExtensionExperienceSnapshot(extensionNotchExperienceManager.activeExperiences)
 
         // Observe all tab-affecting settings to enforce minimum notch width
-        Publishers.MergeMany(
-            Defaults.publisher(.showStandardMediaControls).map { _ in () }.eraseToAnyPublisher(),
-            Defaults.publisher(.showCalendar).map { _ in () }.eraseToAnyPublisher(),
-            Defaults.publisher(.showMirror).map { _ in () }.eraseToAnyPublisher(),
-            Defaults.publisher(.enableQianchuanFeature).map { _ in () }.eraseToAnyPublisher(),
-            Defaults.publisher(.customLeadingTabsOrder).map { _ in () }.eraseToAnyPublisher(),
-            Defaults.publisher(.customTrailingHeaderOrder).map { _ in () }.eraseToAnyPublisher(),
-            Defaults.publisher(.dynamicShelf).map { _ in () }.eraseToAnyPublisher(),
-            Defaults.publisher(.enableTimerFeature).map { _ in () }.eraseToAnyPublisher(),
-            Defaults.publisher(.timerDisplayMode).map { _ in () }.eraseToAnyPublisher(),
-            Defaults.publisher(.enableStatsFeature).map { _ in () }.eraseToAnyPublisher(),
-            Defaults.publisher(.enableLLMUsageFeature).map { _ in () }.eraseToAnyPublisher(),
-            Defaults.publisher(.enableNotes).map { _ in () }.eraseToAnyPublisher(),
-            Defaults.publisher(.enableClipboardManager).map { _ in () }.eraseToAnyPublisher(),
-            Defaults.publisher(.clipboardDisplayMode).map { _ in () }.eraseToAnyPublisher(),
-            Defaults.publisher(.clipboardProvider).map { _ in () }.eraseToAnyPublisher(),
-            Defaults.publisher(.enableTerminalFeature).map { _ in () }.eraseToAnyPublisher(),
-            Defaults.publisher(.enableMinimalisticUI).map { _ in () }.eraseToAnyPublisher()
-        )
-        .debounce(for: .milliseconds(100), scheduler: DispatchQueue.main)
-        .sink { _ in
-            enforceMinimumNotchWidth()
+        func tabChangePublisher<T: Defaults.Serializable>(_ key: Defaults.Key<T>) -> AnyPublisher<Void, Never> {
+            Defaults.publisher(key).map { _ in () }.eraseToAnyPublisher()
         }
-        .store(in: &cancellables)
+        var tabPublishers: [AnyPublisher<Void, Never>] = []
+        tabPublishers.append(tabChangePublisher(.showStandardMediaControls))
+        tabPublishers.append(tabChangePublisher(.showCalendar))
+        tabPublishers.append(tabChangePublisher(.showMirror))
+        tabPublishers.append(tabChangePublisher(.enableQianchuanFeature))
+        tabPublishers.append(tabChangePublisher(.customLeadingTabsOrder))
+        tabPublishers.append(tabChangePublisher(.customTrailingHeaderOrder))
+        tabPublishers.append(tabChangePublisher(.dynamicShelf))
+        tabPublishers.append(tabChangePublisher(.enableTimerFeature))
+        tabPublishers.append(tabChangePublisher(.timerDisplayMode))
+        tabPublishers.append(tabChangePublisher(.enableStatsFeature))
+        tabPublishers.append(tabChangePublisher(.enableLLMUsageFeature))
+        tabPublishers.append(tabChangePublisher(.enableNotes))
+        tabPublishers.append(tabChangePublisher(.enableClipboardManager))
+        tabPublishers.append(tabChangePublisher(.clipboardDisplayMode))
+        tabPublishers.append(tabChangePublisher(.clipboardProvider))
+        tabPublishers.append(tabChangePublisher(.enableTerminalFeature))
+        tabPublishers.append(tabChangePublisher(.enableMinimalisticUI))
+
+        Publishers.MergeMany(tabPublishers)
+            .debounce(for: .milliseconds(100), scheduler: DispatchQueue.main)
+            .sink { _ in
+                enforceMinimumNotchWidth()
+            }
+            .store(in: &cancellables)
 
         // Enforce minimum width on launch for existing configurations
         enforceMinimumNotchWidth()
